@@ -1,5 +1,5 @@
-import React from 'react';
-import { Coffee, Droplets, Flame, RotateCcw, Flag, Sliders } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Coffee, Droplets, Flame, RotateCcw, Flag, Sliders, ChevronDown, ChevronUp } from 'lucide-react';
 import type { BrewConfig, PourInput, SimulationSnapshot } from '../../core/types';
 import { BEAN_PROFILES, getBeanById } from '../../data/beans/beans';
 import { BREW_RECIPES } from '../../data/recipes/recipes';
@@ -36,8 +36,17 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
   onFinishNow,
 }) => {
   const locked = snapshot.phase !== 'idle';
+  const [paramsExpanded, setParamsExpanded] = useState(true);
   const bean = getBeanById(config.beanId);
   const ratio = (config.targetWaterG / Math.max(1, config.doseG)).toFixed(1);
+
+  useEffect(() => {
+    if (locked) {
+      setParamsExpanded(false);
+    } else {
+      setParamsExpanded(true);
+    }
+  }, [locked]);
 
   return (
     <div className="space-y-3">
@@ -139,15 +148,33 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
         </div>
       </div>
 
-      {/* Bean & Recipe Setup */}
+      {/* Bean & Recipe Setup (auto-collapses while brewing so PhaseGuide stays visible on mobile) */}
       <div className="rounded-2xl bg-espresso-900/80 border border-crema-500/15 p-3.5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-crema-200">
-            <Coffee className="w-3.5 h-3.5 text-amber-400" />
-            <span>咖啡豆与冲煮参数</span>
+        <button
+          type="button"
+          onClick={() => setParamsExpanded((v) => !v)}
+          className="w-full flex items-center justify-between text-left"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-crema-200 min-w-0">
+            <Coffee className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="truncate">
+              {paramsExpanded
+                ? '咖啡豆与冲煮参数'
+                : `${bean.name.split('·')[1]?.trim() || bean.name} · ${config.waterTempC}°C · ${config.grindMicrons}µm · 1:${ratio}`}
+            </span>
           </div>
-          {locked && <span className="text-[10px] text-amber-400/80">冲煮中锁定参数</span>}
-        </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {locked && <span className="text-[10px] text-amber-400/80">已锁定</span>}
+            {paramsExpanded ? (
+              <ChevronUp className="w-3.5 h-3.5 text-crema-400" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-crema-400" />
+            )}
+          </div>
+        </button>
+
+        {paramsExpanded && (
+          <>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
@@ -275,6 +302,8 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
             </div>
           </div>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

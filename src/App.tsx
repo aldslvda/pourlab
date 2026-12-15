@@ -172,6 +172,7 @@ export const App: React.FC = () => {
             <div className="lg:col-span-7 xl:col-span-8">
               <PourCanvas
                 snapshot={snapshot}
+                recipe={recipe}
                 quality={quality}
                 flowRateGs={flowRateGs}
                 targetWaterG={config.targetWaterG}

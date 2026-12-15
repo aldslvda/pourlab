@@ -1,16 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, AlertTriangle } from 'lucide-react';
-import type { PourInput, QualityLevel, SimulationSnapshot } from '../../core/types';
+import type { BrewRecipe, PourInput, QualityLevel, SimulationSnapshot } from '../../core/types';
 import { V60_GEOMETRY } from '../../equipment/v60/v60';
 import { V60CanvasRenderer } from '../../rendering/canvas/V60CanvasRenderer';
 
 interface PourCanvasProps {
   snapshot: SimulationSnapshot;
+  recipe: BrewRecipe;
   quality: QualityLevel;
   flowRateGs: number;
   targetWaterG: number;
   onPourChange: (input: Partial<PourInput>) => void;
   onFlowRateWheel?: (delta: number) => void;
+}
+
+function fmtSec(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 const PHASE_LABELS: Record<SimulationSnapshot['phase'], { text: string; color: string }> = {
@@ -23,6 +30,7 @@ const PHASE_LABELS: Record<SimulationSnapshot['phase'], { text: string; color: s
 
 export const PourCanvas: React.FC<PourCanvasProps> = ({
   snapshot,
+  recipe,
   quality,
   flowRateGs,
   targetWaterG,
@@ -181,6 +189,16 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
   const phaseInfo = PHASE_LABELS[snapshot.phase];
   const isBypassing = snapshot.isPouring && snapshot.pourRadius > V60_GEOMETRY.bypassRadiusThreshold;
 
+  const activeStepIdx = Math.max(
+    0,
+    recipe.steps.findIndex(
+      (s, idx) =>
+        snapshot.timeSec >= s.startSec &&
+        (snapshot.timeSec < s.endSec || idx === recipe.steps.length - 1)
+    )
+  );
+  const activeStep = snapshot.phase === 'idle' ? recipe.steps[0] : recipe.steps[activeStepIdx];
+
   return (
     <div
       ref={containerRef}
@@ -196,18 +214,38 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
         className="w-full h-full block touch-none cursor-crosshair"
       />
 
-      {/* Top Left: Phase badge & live telemetry pills */}
-      <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-        <div className="flex flex-col gap-1.5">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border backdrop-blur-md ${phaseInfo.color}`}
-          >
-            <span className={`w-1.5 h-1.5 rounded-full ${snapshot.isPouring ? 'bg-amber-400 animate-ping' : 'bg-current'}`} />
-            {phaseInfo.text}
-          </span>
+      {/* Top Left: Phase badge & compact active recipe step HUD (always visible on mobile!) */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-1.5 max-w-[82%]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border backdrop-blur-md ${phaseInfo.color}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${snapshot.isPouring ? 'bg-amber-400 animate-ping' : 'bg-current'}`} />
+              {phaseInfo.text}
+            </span>
+
+            {activeStep && snapshot.phase !== 'completed' && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-mono bg-espresso-950/80 text-amber-200 border border-amber-500/35 backdrop-blur-md">
+                <span>
+                  {activeStepIdx + 1}/{recipe.steps.length} · {activeStep.label}
+                </span>
+                <span className="text-amber-400 font-semibold">→ {activeStep.targetWaterG}g</span>
+                <span className="text-crema-400 hidden sm:inline">
+                  ({fmtSec(activeStep.startSec)}-{fmtSec(activeStep.endSec)})
+                </span>
+              </span>
+            )}
+          </div>
+
+          {activeStep && snapshot.phase !== 'idle' && snapshot.phase !== 'completed' && (
+            <div className="px-2.5 py-1 rounded-xl bg-espresso-950/75 border border-crema-500/20 text-[11px] text-crema-200 backdrop-blur-md leading-snug lg:hidden">
+              {activeStep.tip}
+            </div>
+          )}
 
           {isBypassing && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-red-950/90 text-red-200 border border-red-500/40 backdrop-blur-md">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-red-950/90 text-red-200 border border-red-500/40 backdrop-blur-md w-fit">
               <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
               水流贴近滤纸壁，正在产生旁路水
             </span>

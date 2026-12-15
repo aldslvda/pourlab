@@ -162,9 +162,9 @@ export function stepPhysics(
   let co2Sum = 0;
   let totalSolidsExtractedStepG = 0;
 
-  // Ambient heat loss rate (faster when slurry is low)
-  const thermalMass = Math.max(20, state.slurryWaterG + state.retainedWaterG + config.doseG * 0.6);
-  const coolingRate = (0.38 / (thermalMass / 60)) * dt;
+  // Ambient heat loss rate (real V60 slurry loses ~3-5°C over 2.5 minutes)
+  const thermalMass = Math.max(35, state.slurryWaterG + state.retainedWaterG + config.doseG * 0.8);
+  const coolingRate = (0.045 / (thermalMass / 80)) * dt;
 
   for (let d = 0; d < rows; d++) {
     for (let r = 0; r < cols; r++) {
@@ -207,36 +207,36 @@ export function stepPhysics(
       const pourFlowBoost = pourProximity * depthAttenuation * (actualPourGs / 6);
       cell.flow = Math.min(1, basePercolation * 0.6 + pourFlowBoost * 0.65);
 
-      // Temperature dynamics: hot water heats cell, ambient cools outer/top cells
+      // Temperature dynamics: hot water heats cell quickly when wetted/submerged, slow ambient cooling
       if (cell.moisture > 0.05) {
         const heatTransfer =
-          (input.isPouring ? (0.35 + pourProximity * 2.2) * (actualPourGs / 5) : 0.12) * dt;
-        const effectiveWaterTemp = config.waterTempC - 1.8 - d * 0.35; // Slurry drop cooling
-        if (state.slurryWaterG > 1 || input.isPouring) {
+          (input.isPouring ? (0.85 + pourProximity * 2.8) * (actualPourGs / 4.5) : 0.45) * dt;
+        const effectiveWaterTemp = config.waterTempC - 1.5 - d * 0.25; // Slurry drop cooling
+        if (state.slurryWaterG > 0.5 || input.isPouring || cell.tempC < 75) {
           cell.tempC += (effectiveWaterTemp - cell.tempC) * Math.min(1, heatTransfer);
         }
         // Wall & surface heat loss
-        const wallCooling = 1 + (r / cols) * 0.65 + (d === 0 ? 0.3 : 0);
+        const wallCooling = 1 + (r / cols) * 0.45 + (d === 0 ? 0.25 : 0);
         cell.tempC -= (cell.tempC - V60_GEOMETRY.ambientTempC) * coolingRate * wallCooling;
         cell.tempC = Math.max(V60_GEOMETRY.ambientTempC, Math.min(config.waterTempC, cell.tempC));
       }
 
       // CO2 degassing: happens once wetted, faster at higher temperature
       if (cell.moisture > 0.25 && cell.co2 > 0) {
-        const degasRate = 0.055 * (cell.tempC / 85) * (1 + state.agitationLevel * 0.6) * dt;
+        const degasRate = 0.075 * (cell.tempC / 85) * (1 + state.agitationLevel * 0.6) * dt;
         cell.co2 = Math.max(0, cell.co2 - degasRate);
       }
 
       // Extraction kinetics (Noyes-Whitney style)
       if (cell.moisture > 0.2 && (state.slurryWaterG > 0.2 || state.retainedWaterG > 2)) {
-        const normTemp = Math.max(0.05, (cell.tempC - 55) / 37);
-        const tempRate = Math.max(0.25, Math.pow(normTemp, 1.35));
-        const co2Inhibition = 1 - cell.co2 * 0.52;
-        const flowBoost = 0.45 + cell.flow * 0.85 + state.agitationLevel * 0.35;
+        const normTemp = Math.max(0.1, (cell.tempC - 55) / 36);
+        const tempRate = Math.max(0.3, Math.pow(normTemp, 1.25));
+        const co2Inhibition = 1 - cell.co2 * 0.42;
+        const flowBoost = 0.55 + cell.flow * 0.85 + state.agitationLevel * 0.35;
         const remainingSoluble = Math.max(0, bean.maxExtractable - cell.extraction);
 
-        // Tuned so 15g @ 700um, 92C, 240g in ~150s yields ~19.5 - 20.8% EY
-        const k = 0.0112 * bean.solubility * grindSurfaceFactor * tempRate * co2Inhibition * flowBoost;
+        // Calibrated so 15g @ 650-700um, 92-93C, 240g in ~140-155s yields ~19.5 - 21.0% EY & ~1.30% TDS
+        const k = 0.0175 * bean.solubility * grindSurfaceFactor * tempRate * co2Inhibition * flowBoost;
         const deltaExtraction = Math.min(remainingSoluble, remainingSoluble * k * dt);
 
         if (Number.isFinite(deltaExtraction) && deltaExtraction > 0) {
