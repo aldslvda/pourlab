@@ -117,19 +117,35 @@ export function MokaLab({ current, records, onSave, onDelete, onBrew }: MokaLabP
   const runs = current.phase === 'idle' ? records : [current, ...records.filter(r => r.id !== current.id)];
   const a = runs.find(r => r.id === primary) ?? runs[0];
   const others = runs.filter(r => r.id !== a.id);
-  const match = others.find(r => r.config.beanId === a.config.beanId);
+  const sameBeanRef = others.find(r => isRef(r) && r.config.beanId === a.config.beanId);
+  const sameBeanUser = others.find(r => !isRef(r) && r.config.beanId === a.config.beanId);
+  // Player run -> compare against same-bean S-grade reference first; reference run -> compare against same-bean user run or another S-grade reference
+  const match = !isRef(a)
+    ? (sameBeanRef ?? sameBeanUser)
+    : (sameBeanUser ?? others.find(r => isRef(r)));
   const explicit = others.find(r => r.id === secondary);
   const b = secondary === 'none' ? undefined : explicit ?? match;
   const label = (run: MokaRun) => {
-    const origin = run.id === current.id ? '本次' : isRef(run) ? '参考' : `记录 #${local.length - local.indexOf(run)}`;
-    return `${origin} · ${bean(run)} · ${run.time.toFixed(1)} s`;
+    const gradeTag = run.phase === 'done' ? ` · ${run.grade} (${run.score}分)` : '';
+    const origin =
+      run.id === current.id
+        ? '本次'
+        : isRef(run)
+          ? 'S 级黄金参考'
+          : `记录 #${local.length - local.indexOf(run)}`;
+    return `${origin} · ${bean(run)}${gradeTag} · ${run.time.toFixed(1)}s`;
   };
   const selector = (key: 'A' | 'B', run?: MokaRun) => {
     const first = key === 'A';
     const removable = run && !isRef(run) && records.some(r => r.id === run.id);
+    const pool = first ? runs : others;
+    const userPool = pool.filter(r => !isRef(r));
+    const refPool = pool.filter(r => isRef(r));
     return <div className="min-w-0 space-y-2">
       <div className="flex items-center gap-2">
-        <span className={`font-bold ${first ? 'text-amber-300' : 'text-sky-300'}`}>{key}</span>
+        <span className={`font-bold text-xs whitespace-nowrap ${first ? 'text-amber-300' : 'text-sky-300'}`}>
+          {first ? '实验 A' : '对照 B'}
+        </span>
         <select aria-label={`${key} 组摩卡壶记录`} value={first ? a.id : secondary === 'none' ? 'none' : explicit?.id ?? 'auto'}
           onChange={e => {
             if (first) { setPrimary(e.target.value); setSecondary('auto'); }
@@ -137,10 +153,17 @@ export function MokaLab({ current, records, onSave, onDelete, onBrew }: MokaLabP
           }}
           className="min-w-0 flex-1 rounded-lg border border-espresso-600 bg-espresso-950 p-2 text-sm">
           {!first && <>
-            <option value="auto">自动 · {match ? label(match) : '暂无同豆记录'}</option>
+            <option value="auto">自动匹配 · {match ? label(match) : '暂无对比记录'}</option>
             <option value="none">不对比</option>
           </>}
-          {(first ? runs : others).map(r => <option key={r.id} value={r.id}>{label(r)}</option>)}
+          {userPool.length > 0 && (
+            <optgroup label="我的摩卡壶记录">
+              {userPool.map(r => <option key={r.id} value={r.id}>{label(r)}</option>)}
+            </optgroup>
+          )}
+          <optgroup label="各豆种 S 级黄金参考">
+            {refPool.map(r => <option key={r.id} value={r.id}>{label(r)}</option>)}
+          </optgroup>
         </select>
         {removable && <button aria-label={`删除${label(run)}`} className="rounded-lg p-2 text-crema-400 hover:bg-red-400/10 hover:text-red-300"
           onClick={() => { if (window.confirm(`删除「${label(run)}」的本地记录？`)) onDelete(run.id); }}><Trash2 size={16} /></button>}
@@ -174,8 +197,8 @@ export function MokaLab({ current, records, onSave, onDelete, onBrew }: MokaLabP
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {summary.map(([title, value]) => <div key={title} className="rounded-xl border border-espresso-700 bg-espresso-900 p-3 tabular-nums">
             <p className="mb-1 text-xs text-crema-400">{title}</p>
-            <p className="font-semibold text-amber-300"><span className="mr-2 text-xs">A</span>{value(a)}</p>
-            {b && <p className="mt-1 text-sm text-sky-300"><span className="mr-2 text-xs">B</span>{value(b)}</p>}
+            <p className="font-semibold text-amber-300"><span className="mr-1.5 text-[11px] opacity-80">实验A</span>{value(a)}</p>
+            {b && <p className="mt-1 text-sm text-sky-300"><span className="mr-1.5 text-[11px] opacity-80">对照B</span>{value(b)}</p>}
           </div>)}
         </div>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
