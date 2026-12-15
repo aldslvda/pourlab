@@ -1,0 +1,256 @@
+import type { BeanProfile, BedCell, BrewConfig, PourInput } from '../types';
+import { V60_GEOMETRY, heightMmForVolume } from '../../equipment/v60/v60';
+
+export interface PhysicsState {
+  waterPouredG: number;
+  slurryWaterG: number;
+  retainedWaterG: number;
+  beverageWeightG: number;
+  bypassWaterG: number;
+  dissolvedSolidsG: number;
+  drawdownRateGs: number;
+  slurryHeightMm: number;
+  bedHeightMm: number;
+  bedAvgTempC: number;
+  co2RemainingPct: number;
+  agitationLevel: number;
+  agitationAccum: number;
+  agitationSamples: number;
+  finesClogging: number;
+  cells: BedCell[];
+  gridRows: number;
+  gridCols: number;
+}
+
+export function createInitialPhysicsState(config: BrewConfig, bean: BeanProfile): PhysicsState {
+  const rows = V60_GEOMETRY.gridRows;
+  const cols = V60_GEOMETRY.gridCols;
+  const cells: BedCell[] = [];
+
+  for (let d = 0; d < rows; d++) {
+    for (let r = 0; r < cols; r++) {
+      cells.push({
+        r,
+        d,
+        moisture: 0,
+        tempC: V60_GEOMETRY.ambientTempC,
+        extraction: 0,
+        co2: bean.co2Factor,
+        flow: 0,
+      });
+    }
+  }
+
+  // Approximate dry bed volume: 1g grounds ~ 2.1 ml loose volume
+  const bedHeightMm = heightMmForVolume(config.doseG * 2.1);
+
+  return {
+    waterPouredG: 0,
+    slurryWaterG: 0,
+    retainedWaterG: 0,
+    beverageWeightG: 0,
+    bypassWaterG: 0,
+    dissolvedSolidsG: 0,
+    drawdownRateGs: 0,
+    slurryHeightMm: 0,
+    bedHeightMm,
+    bedAvgTempC: V60_GEOMETRY.ambientTempC,
+    co2RemainingPct: Math.round(bean.co2Factor * 100),
+    agitationLevel: 0,
+    agitationAccum: 0,
+    agitationSamples: 0,
+    finesClogging: 0,
+    cells,
+    gridRows: rows,
+    gridCols: cols,
+  };
+}
+
+/**
+ * Deterministic fixed-timestep physics & extraction update (dt in seconds, typically 0.05s).
+ * Independent of rendering quality or frame rate.
+ */
+export function stepPhysics(
+  state: PhysicsState,
+  config: BrewConfig,
+  bean: BeanProfile,
+  input: PourInput,
+  dt: number
+): void {
+  const { gridRows: rows, gridCols: cols, cells } = state;
+  const maxRetentionG = config.doseG * V60_GEOMETRY.retentionRatio;
+
+  // 1. Handle incoming water pour
+  const pourRadius = Math.min(1, Math.hypot(input.x, input.y));
+  const actualPourGs = input.isPouring ? Math.max(0, input.flowRateGs) : 0;
+  const addedWaterG = actualPourGs * dt;
+
+  let bypassAddedG = 0;
+  let slurryAddedG = addedWaterG;
+
+  if (addedWaterG > 0) {
+    state.waterPouredG += addedWaterG;
+
+    // If pouring close to the filter paper wall, a fraction bypasses the coffee bed
+    if (pourRadius > V60_GEOMETRY.bypassRadiusThreshold) {
+      const edgeFraction = (pourRadius - V60_GEOMETRY.bypassRadiusThreshold) / (1 - V60_GEOMETRY.bypassRadiusThreshold);
+      const bypassRatio = Math.min(0.65, 0.15 + edgeFraction * 0.5);
+      bypassAddedG = addedWaterG * bypassRatio;
+      slurryAddedG = addedWaterG - bypassAddedG;
+      state.bypassWaterG += bypassAddedG;
+      state.beverageWeightG += bypassAddedG;
+    }
+
+    // First saturate dry grounds up to retention capacity
+    const remainingRetentionNeed = Math.max(0, maxRetentionG - state.retainedWaterG);
+    const absorbedG = Math.min(slurryAddedG * 0.72, remainingRetentionNeed);
+    state.retainedWaterG += absorbedG;
+    state.slurryWaterG += slurryAddedG - absorbedG;
+  }
+
+  // Agitation dynamics (flow impact + circular pointer motion)
+  const targetAgitation = input.isPouring
+    ? Math.min(1, (actualPourGs / 10) * 0.65 + input.agitationSpeed * 0.45)
+    : 0;
+  state.agitationLevel += (targetAgitation - state.agitationLevel) * Math.min(1, dt * 4.5);
+
+  if (state.waterPouredG > 5) {
+    state.agitationAccum += state.agitationLevel * dt;
+    state.agitationSamples += dt;
+  }
+
+  // Excessive agitation + fine grind gradually migrates fines to the filter tip
+  if (state.agitationLevel > 0.55) {
+    const fineFactor = Math.max(0.5, 700 / config.grindMicrons);
+    state.finesClogging = Math.min(0.42, state.finesClogging + (state.agitationLevel - 0.55) * 0.015 * fineFactor * dt);
+  }
+
+  // 2. Compute slurry height from grounds volume + retained/free water
+  const totalOccupiedMl = config.doseG * 1.45 + state.retainedWaterG * 0.45 + state.slurryWaterG;
+  state.slurryHeightMm = state.waterPouredG > 0 ? heightMmForVolume(totalOccupiedMl) : 0;
+
+  // 3. Drawdown rate (Darcy's law inspired hydraulic model)
+  const headRatio = Math.max(0, (state.slurryHeightMm - state.bedHeightMm * 0.25) / V60_GEOMETRY.maxHeightMm);
+  const grindPerm = Math.pow(config.grindMicrons / 700, 1.82);
+  const avgTempFactor = 0.72 + ((state.bedAvgTempC - 25) / 70) * 0.38; // Hot water has lower viscosity
+  const avgCo2 = state.co2RemainingPct / 100;
+  const co2Resistance = 1 + avgCo2 * 0.45; // Fresh CO2 slows initial drawdown
+  const clogResistance = 1 + state.finesClogging * 1.4;
+  const doseResistance = Math.pow(config.doseG / 15, 0.55);
+
+  let drawdownGs = 0;
+  if (state.slurryWaterG > 0.15) {
+    // Tuned so 15g @ 700um, 92C, 240g finishes around 2:20 - 2:35
+    const baseMaxFlow = 5.4;
+    drawdownGs =
+      (baseMaxFlow * Math.pow(Math.max(0.05, headRatio), 0.78) * grindPerm * avgTempFactor) /
+      (V60_GEOMETRY.filterResistance * co2Resistance * clogResistance * doseResistance);
+    drawdownGs = Math.min(drawdownGs, state.slurryWaterG / Math.max(dt, 0.05));
+  }
+
+  const drainedG = Math.min(state.slurryWaterG, drawdownGs * dt);
+  state.slurryWaterG = Math.max(0, state.slurryWaterG - drainedG);
+  state.beverageWeightG += drainedG;
+  state.drawdownRateGs = drawdownGs + (bypassAddedG > 0 ? bypassAddedG / dt : 0);
+
+  // 4. Cellular bed update (moisture, temperature, CO2 degassing, local extraction)
+  const targetCol = Math.min(cols - 1, Math.floor(pourRadius * cols));
+  const grindSurfaceFactor = Math.pow(700 / config.grindMicrons, 1.12);
+  const cellMassG = config.doseG / cells.length;
+
+  let tempSum = 0;
+  let co2Sum = 0;
+  let totalSolidsExtractedStepG = 0;
+
+  // Ambient heat loss rate (faster when slurry is low)
+  const thermalMass = Math.max(20, state.slurryWaterG + state.retainedWaterG + config.doseG * 0.6);
+  const coolingRate = (0.38 / (thermalMass / 60)) * dt;
+
+  for (let d = 0; d < rows; d++) {
+    for (let r = 0; r < cols; r++) {
+      const idx = d * cols + r;
+      const cell = cells[idx];
+
+      // Distance from active pour stream in radial space
+      const radialDist = Math.abs(r - targetCol) / cols;
+      const pourProximity = input.isPouring ? Math.exp(-radialDist * radialDist * 14) : 0;
+      const depthAttenuation = Math.exp(-d * 0.28);
+
+      // Moisture propagation: top receives pour directly + capillary spread from slurry
+      const slurrySubmerged = state.slurryHeightMm > (1 - d / rows) * state.bedHeightMm * 0.85;
+      if (input.isPouring && addedWaterG > 0) {
+        const directWet = pourProximity * depthAttenuation * (actualPourGs / 4.5) * 1.6 * dt;
+        cell.moisture = Math.min(1, cell.moisture + directWet);
+      }
+      if (slurrySubmerged && state.slurryWaterG > 2) {
+        cell.moisture = Math.min(1, cell.moisture + 0.85 * dt);
+      }
+      // Capillary diffusion from cell above or radial neighbor
+      if (d > 0) {
+        const above = cells[(d - 1) * cols + r];
+        if (above.moisture > cell.moisture) {
+          cell.moisture = Math.min(1, cell.moisture + (above.moisture - cell.moisture) * 1.4 * dt);
+        }
+      }
+      if (r > 0) {
+        const inner = cells[d * cols + (r - 1)];
+        if (inner.moisture > cell.moisture) {
+          cell.moisture = Math.min(1, cell.moisture + (inner.moisture - cell.moisture) * 0.7 * dt);
+        }
+      }
+
+      // Local percolation flow
+      const basePercolation =
+        state.slurryWaterG > 0.5
+          ? (drawdownGs / 3.5) * (0.65 + 0.55 * (1 - r / cols)) * cell.moisture
+          : 0;
+      const pourFlowBoost = pourProximity * depthAttenuation * (actualPourGs / 6);
+      cell.flow = Math.min(1, basePercolation * 0.6 + pourFlowBoost * 0.65);
+
+      // Temperature dynamics: hot water heats cell, ambient cools outer/top cells
+      if (cell.moisture > 0.05) {
+        const heatTransfer =
+          (input.isPouring ? (0.35 + pourProximity * 2.2) * (actualPourGs / 5) : 0.12) * dt;
+        const effectiveWaterTemp = config.waterTempC - 1.8 - d * 0.35; // Slurry drop cooling
+        if (state.slurryWaterG > 1 || input.isPouring) {
+          cell.tempC += (effectiveWaterTemp - cell.tempC) * Math.min(1, heatTransfer);
+        }
+        // Wall & surface heat loss
+        const wallCooling = 1 + (r / cols) * 0.65 + (d === 0 ? 0.3 : 0);
+        cell.tempC -= (cell.tempC - V60_GEOMETRY.ambientTempC) * coolingRate * wallCooling;
+        cell.tempC = Math.max(V60_GEOMETRY.ambientTempC, Math.min(config.waterTempC, cell.tempC));
+      }
+
+      // CO2 degassing: happens once wetted, faster at higher temperature
+      if (cell.moisture > 0.25 && cell.co2 > 0) {
+        const degasRate = 0.055 * (cell.tempC / 85) * (1 + state.agitationLevel * 0.6) * dt;
+        cell.co2 = Math.max(0, cell.co2 - degasRate);
+      }
+
+      // Extraction kinetics (Noyes-Whitney style)
+      if (cell.moisture > 0.2 && (state.slurryWaterG > 0.2 || state.retainedWaterG > 2)) {
+        const normTemp = Math.max(0.05, (cell.tempC - 55) / 37);
+        const tempRate = Math.max(0.25, Math.pow(normTemp, 1.35));
+        const co2Inhibition = 1 - cell.co2 * 0.52;
+        const flowBoost = 0.45 + cell.flow * 0.85 + state.agitationLevel * 0.35;
+        const remainingSoluble = Math.max(0, bean.maxExtractable - cell.extraction);
+
+        // Tuned so 15g @ 700um, 92C, 240g in ~150s yields ~19.5 - 20.8% EY
+        const k = 0.0112 * bean.solubility * grindSurfaceFactor * tempRate * co2Inhibition * flowBoost;
+        const deltaExtraction = Math.min(remainingSoluble, remainingSoluble * k * dt);
+
+        if (Number.isFinite(deltaExtraction) && deltaExtraction > 0) {
+          cell.extraction += deltaExtraction;
+          totalSolidsExtractedStepG += deltaExtraction * cellMassG;
+        }
+      }
+
+      tempSum += cell.tempC;
+      co2Sum += cell.co2;
+    }
+  }
+
+  state.dissolvedSolidsG += totalSolidsExtractedStepG;
+  state.bedAvgTempC = tempSum / cells.length;
+  state.co2RemainingPct = Math.round((co2Sum / cells.length) * 100);
+}

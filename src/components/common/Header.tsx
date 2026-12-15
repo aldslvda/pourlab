@@ -1,0 +1,108 @@
+import React from 'react';
+import { Coffee, FlaskConical, Volume2, VolumeX, Gauge } from 'lucide-react';
+import type { QualityLevel } from '../../core/types';
+
+export type AppMode = 'brewing' | 'lab';
+
+interface HeaderProps {
+  mode: AppMode;
+  onModeChange: (m: AppMode) => void;
+  quality: QualityLevel;
+  onQualityChange: (q: QualityLevel) => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  mode,
+  onModeChange,
+  quality,
+  onQualityChange,
+  soundEnabled,
+  onToggleSound,
+}) => {
+  return (
+    <header className="sticky top-0 z-30 border-b border-crema-500/15 bg-espresso-950/90 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-5 h-14 flex items-center justify-between gap-1.5 sm:gap-2">
+        {/* Brand */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-900/40 shrink-0">
+            <Coffee className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-espresso-950" />
+          </div>
+          <div className="leading-tight">
+            <div className="text-xs sm:text-sm font-bold tracking-tight text-crema-100 whitespace-nowrap">PourLab</div>
+            <div className="text-[10px] text-crema-400 hidden sm:block whitespace-nowrap">V60 物理萃取与风味实验室</div>
+          </div>
+        </div>
+
+        {/* Mode Switcher */}
+        <div className="inline-flex items-center rounded-xl bg-espresso-900 p-0.5 sm:p-1 border border-crema-500/20 shrink-0">
+          <button
+            type="button"
+            onClick={() => onModeChange('brewing')}
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+              mode === 'brewing'
+                ? 'bg-amber-500 text-espresso-950 shadow'
+                : 'text-crema-300 hover:text-crema-100'
+            }`}
+          >
+            <Coffee className="w-3.5 h-3.5 shrink-0" />
+            <span>手冲台</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange('lab')}
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+              mode === 'lab'
+                ? 'bg-amber-500 text-espresso-950 shadow'
+                : 'text-crema-300 hover:text-crema-100'
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+            <span>实验室</span>
+          </button>
+        </div>
+
+        {/* Right Controls: Quality & Sound */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div
+            className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1.5 rounded-xl bg-espresso-900 border border-crema-500/15 text-[11px] text-crema-300 whitespace-nowrap"
+            title="画质等级（不影响物理模拟精度）"
+          >
+            <Gauge className="w-3.5 h-3.5 text-amber-400 hidden sm:block shrink-0" />
+            <select
+              value={quality}
+              onChange={(e) => onQualityChange(e.target.value as QualityLevel)}
+              className="bg-transparent text-crema-200 focus:outline-none cursor-pointer text-[11px] whitespace-nowrap"
+              aria-label="画质等级"
+            >
+              <option value="high" className="bg-espresso-900">
+                高画质
+              </option>
+              <option value="medium" className="bg-espresso-900">
+                中画质
+              </option>
+              <option value="low" className="bg-espresso-900">
+                低画质
+              </option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className={`p-1.5 sm:p-2 rounded-xl border transition shrink-0 ${
+              soundEnabled
+                ? 'bg-amber-600/20 border-amber-500/40 text-amber-300'
+                : 'bg-espresso-900 border-crema-500/15 text-crema-400 hover:text-crema-200'
+            }`}
+            title={soundEnabled ? '关闭水流音效' : '开启水流音效'}
+            aria-label="切换音效"
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};
