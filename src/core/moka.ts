@@ -1,5 +1,7 @@
 import { getBeanById } from '../data/beans/beans';
 import type { FlavorProfile } from './types';
+import type { Locale } from '../i18n/locale';
+import { getBeanDisplay } from '../i18n/dataLocale';
 
 export interface MokaConfig {
   beanId: string;
@@ -38,7 +40,7 @@ export const defaults: MokaConfig = {
 export const target = (c: MokaConfig) => Math.round(c.water - c.dose * 1.6 - 18);
 const limit = (x: number, max = 100) => Math.min(max, Math.max(0, x));
 const rating = (x: number) => Math.round(limit(x));
-export function fresh(config: MokaConfig): MokaRun {
+export function fresh(config: MokaConfig, locale: Locale = 'zh'): MokaRun {
   return {
     id: 'idle',
     config,
@@ -63,7 +65,7 @@ export function fresh(config: MokaConfig): MokaRun {
       clarity: 0,
       balance: 0,
       notes: [],
-      descriptor: '等待第一滴咖啡',
+      descriptor: locale === 'en' ? 'Waiting for first drops…' : '等待第一滴咖啡',
     },
   };
 }
@@ -71,13 +73,19 @@ export function fresh(config: MokaConfig): MokaRun {
 // Game model, not instrument readings. One step = 0.2 simulated seconds.
 export class MokaEngine {
   run: MokaRun;
+  private locale: Locale;
   private ticks = 0;
   private stress = 0;
   private tail = 0;
   private solids = 0;
-  constructor(config: MokaConfig, id: string, heat: number) {
-    this.run = { ...fresh(config), id, phase: 'heating', heat };
+  constructor(config: MokaConfig, id: string, heat: number, locale: Locale = 'zh') {
+    this.locale = locale;
+    this.run = { ...fresh(config, locale), id, phase: 'heating', heat };
     this.sample();
+  }
+  setLocale(locale: Locale) {
+    this.locale = locale;
+    this.evaluate();
   }
   private sample() {
     const { history, time, temp, heat, flow, yieldG } = this.run;
@@ -136,9 +144,11 @@ export class MokaEngine {
     this.evaluate();
   }
   private evaluate() {
+    const en = this.locale === 'en';
     const s = this.run,
       bean = getBeanById(s.config.beanId),
       b = bean.baseFlavor;
+    const beanNotes = getBeanDisplay(bean, this.locale).tastingNotes;
     const ratio = s.yieldG / target(s.config),
       stress = this.stress / Math.max(1, s.yieldG);
     const under = limit(18 - s.ey),
@@ -147,12 +157,40 @@ export class MokaEngine {
     s.score = score;
     s.grade = score >= 90 ? 'S' : score >= 80 ? 'A' : score >= 68 ? 'B' : score >= 52 ? 'C' : 'D';
     const feedback: string[] = [];
-    if (ratio < 0.9) feedback.push('收杯偏早，下次等出液量接近目标再离火。');
-    if (this.tail > 0) feedback.push('进入喷溅段了，下一壶在液柱变浅、接近目标时离火。');
-    if (stress > 0.15) feedback.push('出液太急或温度偏高，看到第一滴时就转小火。');
-    if (under > 0) feedback.push('萃取不足，可尝试调细一档研磨。');
-    if (over > 0) feedback.push('萃取偏高，试着调粗一档或提前收杯。');
-    if (!feedback.length) feedback.push('出液平稳，收杯时机合适。试试只改变起始水温，对比首滴时间。');
+    if (ratio < 0.9)
+      feedback.push(
+        en
+          ? 'Pulled off heat too early; wait until yield nears target.'
+          : '收杯偏早，下次等出液量接近目标再离火。'
+      );
+    if (this.tail > 0)
+      feedback.push(
+        en
+          ? 'Entered sputtering phase; pull off heat as the stream lightens near target.'
+          : '进入喷溅段了，下一壶在液柱变浅、接近目标时离火。'
+      );
+    if (stress > 0.15)
+      feedback.push(
+        en
+          ? 'Flow ran too fast or hot; drop to low heat as soon as first drops appear.'
+          : '出液太急或温度偏高，看到第一滴时就转小火。'
+      );
+    if (under > 0)
+      feedback.push(
+        en ? 'Under-extracted; try grinding one notch finer.' : '萃取不足，可尝试调细一档研磨。'
+      );
+    if (over > 0)
+      feedback.push(
+        en
+          ? 'Over-extracted; try grinding coarser or pulling off heat earlier.'
+          : '萃取偏高，试着调粗一档或提前收杯。'
+      );
+    if (!feedback.length)
+      feedback.push(
+        en
+          ? 'Smooth extraction and spot-on cutoff! Try changing only starting water temp next.'
+          : '出液平稳，收杯时机合适。试试只改变起始水温，对比首滴时间。'
+      );
     s.feedback = feedback;
     const bitter = over * 5 + stress * 24 + this.tail * 2;
     s.flavor = {
@@ -166,25 +204,43 @@ export class MokaEngine {
         s.yieldG < 1
           ? []
           : [
-              ...bean.tastingNotes.slice(0, 2),
-              bitter > 10 ? '焦苦尾韵' : under > 0 ? '明亮酸质' : '圆润回甘',
+              ...beanNotes.slice(0, 2),
+              bitter > 10
+                ? en
+                  ? 'Roasty Bitter Tail'
+                  : '焦苦尾韵'
+                : under > 0
+                  ? en
+                    ? 'Bright Acidity'
+                    : '明亮酸质'
+                  : en
+                    ? 'Round Sweet Finish'
+                    : '圆润回甘',
             ],
       descriptor:
         s.yieldG < 1
-          ? '尚未出液'
+          ? en
+            ? 'No output yet'
+            : '尚未出液'
           : bitter > 10
-            ? '尾段苦感明显'
+            ? en
+              ? 'Noticeable bitterness in the finish'
+              : '尾段苦感明显'
             : under > 0
-              ? '口感偏薄，酸质突出'
-              : '口感饱满，甜感清晰',
+              ? en
+                ? 'Lighter body with prominent acidity'
+                : '口感偏薄，酸质突出'
+              : en
+                ? 'Full-bodied with clear sweetness'
+                : '口感饱满，甜感清晰',
     };
   }
 }
 
 // Generate comparisons using the same model as a player, not fixed scores.
-export function reference(beanId: string) {
+export function reference(beanId: string, locale: Locale = 'zh') {
   const c = { ...defaults, beanId };
-  const engine = new MokaEngine(c, `ref-${beanId}`, 60);
+  const engine = new MokaEngine(c, `ref-${beanId}`, 60, locale);
   while (engine.run.phase !== 'done' && engine.run.yieldG < target(c)) {
     if (engine.run.first !== null) engine.run.heat = 35;
     engine.step();

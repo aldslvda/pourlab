@@ -1,17 +1,26 @@
 import { MokaEngine, type MokaConfig } from '../core/moka';
+import type { Locale } from '../i18n/locale';
 export type MokaCommand =
-  | { type: 'start'; config: MokaConfig; heat: number }
+  | { type: 'start'; config: MokaConfig; heat: number; locale?: Locale }
   | { type: 'heat'; heat: number }
+  | { type: 'locale'; locale: Locale }
   | { type: 'finish' }
   | { type: 'reset' };
 let engine: MokaEngine | undefined;
 let timer: number | undefined;
+let currentLocale: Locale = 'zh';
 function publish() {
   if (!engine) return;
   self.postMessage(engine.run);
   if (engine.run.phase === 'done') clearInterval(timer);
 }
 self.onmessage = ({ data }: MessageEvent<MokaCommand>) => {
+  if (data.type === 'locale') {
+    currentLocale = data.locale;
+    engine?.setLocale(data.locale);
+    publish();
+    return;
+  }
   if (data.type === 'reset' || data.type === 'start') {
     clearInterval(timer);
     engine = undefined;
@@ -19,7 +28,8 @@ self.onmessage = ({ data }: MessageEvent<MokaCommand>) => {
       self.postMessage(null);
       return;
     }
-    engine = new MokaEngine(data.config, `moka-${Date.now()}`, data.heat);
+    if (data.locale) currentLocale = data.locale;
+    engine = new MokaEngine(data.config, `moka-${Date.now()}`, data.heat, currentLocale);
     timer = self.setInterval(() => {
       engine?.step();
       publish();

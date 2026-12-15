@@ -1,4 +1,6 @@
 import type { BedCell, BrewScore, ScaZone } from '../types';
+import type { Locale } from '../../i18n/locale';
+import { getScaZoneLabel } from '../../i18n/dataLocale';
 
 export interface ScoreInputs {
   extractionYieldPct: number;
@@ -10,28 +12,15 @@ export interface ScoreInputs {
   doseG: number;
   timeSec: number;
   targetTimeSec: number;
+  locale?: Locale;
 }
 
-export function classifyScaZone(ey: number, tds: number): { zone: ScaZone; label: string } {
+export function classifyScaZone(ey: number, tds: number, locale: Locale = 'zh'): { zone: ScaZone; label: string } {
   const eyBand = ey < 18 ? 'under' : ey > 22 ? 'over' : 'ideal';
   const tdsBand = tds < 1.15 ? 'weak' : tds > 1.45 ? 'strong' : 'ideal';
 
-  if (eyBand === 'ideal' && tdsBand === 'ideal') {
-    return { zone: 'ideal', label: 'SCA 黄金萃取区 (Ideal)' };
-  }
-  const zone = `${eyBand}-${tdsBand}` as ScaZone;
-  const labels: Record<ScaZone, string> = {
-    ideal: 'SCA 黄金萃取区 (Ideal)',
-    'under-weak': '萃取不足 · 偏淡',
-    'under-ideal': '萃取不足 · 浓度适中',
-    'under-strong': '萃取不足 · 偏浓',
-    'ideal-weak': '萃取理想 · 偏淡茶感',
-    'ideal-strong': '萃取理想 · 浓郁醇厚',
-    'over-weak': '过度萃取 · 偏淡苦涩',
-    'over-ideal': '过度萃取 · 浓度适中',
-    'over-strong': '过度萃取 · 浓烈焦苦',
-  };
-  return { zone, label: labels[zone] };
+  const zone = eyBand === 'ideal' && tdsBand === 'ideal' ? 'ideal' : (`${eyBand}-${tdsBand}` as ScaZone);
+  return { zone, label: getScaZoneLabel(zone, locale) };
 }
 
 export function computeBrewScore(input: ScoreInputs): BrewScore {
@@ -45,18 +34,24 @@ export function computeBrewScore(input: ScoreInputs): BrewScore {
     doseG,
     timeSec,
     targetTimeSec,
+    locale = 'zh',
   } = input;
+  const en = locale === 'en';
 
   if (!Number.isFinite(ey) || !Number.isFinite(tds) || ey < 0.5 || tds < 0.05) {
     return {
       overallScore: 0,
       grade: 'D',
       scaZone: 'under-weak',
-      scaZoneLabel: '未开始萃取',
+      scaZoneLabel: en ? 'Not started' : '未开始萃取',
       uniformityPct: 100,
       bypassPct: 0,
       bloomQualityPct: 0,
-      feedback: ['按住画面开始注入热水，先以 2-3 倍粉重进行闷蒸。'],
+      feedback: [
+        en
+          ? 'Hold on the canvas to pour hot water. Start with 2–3× coffee weight for bloom.'
+          : '按住画面开始注入热水，先以 2-3 倍粉重进行闷蒸。',
+      ],
     };
   }
 
@@ -108,41 +103,77 @@ export function computeBrewScore(input: ScoreInputs): BrewScore {
   const grade: BrewScore['grade'] =
     overallScore >= 90 ? 'S' : overallScore >= 80 ? 'A' : overallScore >= 68 ? 'B' : overallScore >= 52 ? 'C' : 'D';
 
-  const { zone, label } = classifyScaZone(ey, tds);
+  const { zone, label } = classifyScaZone(ey, tds, locale);
 
   // Construct actionable barista feedback
   const feedback: string[] = [];
   if (ey < 18) {
-    feedback.push('萃取率偏低 (<18%)：可尝试调细研磨、提高 1-2°C 水温，或放慢注水延长萃取时间。');
+    feedback.push(
+      en
+        ? 'Extraction is low (<18%): try grinding finer, raising water temp 1–2°C, or pouring slower.'
+        : '萃取率偏低 (<18%)：可尝试调细研磨、提高 1-2°C 水温，或放慢注水延长萃取时间。'
+    );
   } else if (ey > 22) {
-    feedback.push('萃取率偏高 (>22%)：可调粗研磨、降低水温，或减少过度翻搅避免尾段苦涩。');
+    feedback.push(
+      en
+        ? 'Extraction is high (>22%): try grinding coarser, lowering water temp, or reducing agitation.'
+        : '萃取率偏高 (>22%)：可调粗研磨、降低水温，或减少过度翻搅避免尾段苦涩。'
+    );
   } else {
-    feedback.push('萃取率精准落入 18%-22% 黄金区间，风味甜感与香气表现优秀！');
+    feedback.push(
+      en
+        ? 'Extraction landed right inside the 18%–22% Golden Cup sweet spot!'
+        : '萃取率精准落入 18%-22% 黄金区间，风味甜感与香气表现优秀！'
+    );
   }
 
   if (tds < 1.15) {
-    feedback.push('浓度偏低 (TDS < 1.15%)：可减少总注水量（提高粉水比）或减少绕圈贴壁旁路水流。');
+    feedback.push(
+      en
+        ? 'Strength is light (TDS < 1.15%): reduce total water slightly or avoid pouring on the paper wall.'
+        : '浓度偏低 (TDS < 1.15%)：可减少总注水量（提高粉水比）或减少绕圈贴壁旁路水流。'
+    );
   } else if (tds > 1.45) {
-    feedback.push('浓度偏高 (TDS > 1.45%)：可适当增加总注水量，让风味更通透舒展。');
+    feedback.push(
+      en
+        ? 'Strength is high (TDS > 1.45%): increase total water slightly for more clarity and openness.'
+        : '浓度偏高 (TDS > 1.45%)：可适当增加总注水量，让风味更通透舒展。'
+    );
   }
 
   if (bypassPct > 10) {
-    feedback.push(`滤纸旁路水偏高 (${bypassPct.toFixed(1)}%)：注水绕圈时尽量保持在粉床内圈 75% 范围内，避免直冲滤纸壁。`);
+    feedback.push(
+      en
+        ? `High filter bypass (${bypassPct.toFixed(1)}%): keep spiral pours inside the inner 75% dashed ring.`
+        : `滤纸旁路水偏高 (${bypassPct.toFixed(1)}%)：注水绕圈时尽量保持在粉床内圈 75% 范围内，避免直冲滤纸壁。`
+    );
   }
 
   if (bloomQualityPct < 70) {
-    feedback.push('闷蒸阶段可更充分：建议先注入约 2-3 倍粉重的热水，静置 30-40 秒充分排气。');
+    feedback.push(
+      en
+        ? 'Bloom could be more thorough: wet grounds with 2–3× dose water and pause 30–40s.'
+        : '闷蒸阶段可更充分：建议先注入约 2-3 倍粉重的热水，静置 30-40 秒充分排气。'
+    );
   }
 
   if (uniformityPct < 75) {
-    feedback.push('粉床萃取均匀度有提升空间：尝试平稳的同心圆螺旋注水，照顾中心与中圈粉层。');
+    feedback.push(
+      en
+        ? 'Bed uniformity has room to improve: use smooth concentric spirals covering center and mid rings.'
+        : '粉床萃取均匀度有提升空间：尝试平稳的同心圆螺旋注水，照顾中心与中圈粉层。'
+    );
   }
 
   if (Math.abs(timeSec - targetTimeSec) > 40 && timeSec > 60) {
     feedback.push(
       timeSec < targetTimeSec
-        ? '总萃取时长偏快，粉床水流阻力较小，可适当调细研磨。'
-        : '总萃取时长偏慢，可能存在细粉淤堵，可调粗研磨或降低水流冲击。'
+        ? en
+          ? 'Total brew time ran fast; try grinding slightly finer.'
+          : '总萃取时长偏快，粉床水流阻力较小，可适当调细研磨。'
+        : en
+          ? 'Total brew time ran slow (possible fines clogging); try grinding coarser or pouring gentler.'
+          : '总萃取时长偏慢，可能存在细粉淤堵，可调粗研磨或降低水流冲击。'
     );
   }
 

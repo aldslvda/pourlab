@@ -1,9 +1,9 @@
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaults, fresh, reference, type MokaRun } from '../core/moka';
+import type { Locale } from '../i18n/locale';
 import type { MokaCommand } from '../workers/moka.worker';
 import { BEAN_PROFILES } from '../data/beans/beans';
 
-const references = BEAN_PROFILES.map((bean) => reference(bean.id));
 async function store(change?: MokaRun | string) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('pourlab-moka', 1);
@@ -18,41 +18,58 @@ async function store(change?: MokaRun | string) {
       if (typeof change === 'string') pots.delete(change);
       else if (change) pots.put(change);
       const list = pots.getAll();
-      tx.oncomplete = () => resolve([...list.result.reverse(), ...references]);
+      tx.oncomplete = () => resolve([...list.result.reverse()]);
       tx.onabort = () => reject(tx.error);
     });
   } finally {
     db.close();
   }
 }
-export function useMoka() {
+export function useMoka(locale: Locale = 'zh') {
   const [config, setConfig] = useState(defaults);
   const [heat, setHeat] = useState(60);
   const [run, setRun] = useState<MokaRun | null>(null);
-  const [records, setRecords] = useState(references);
+  const [userRecords, setUserRecords] = useState<MokaRun[]>([]);
   const [error, setError] = useState('');
   const worker = useRef<Worker | null>(null);
+
+  const references = useMemo(() => BEAN_PROFILES.map((bean) => reference(bean.id, locale)), [locale]);
+  const records = useMemo(() => [...userRecords, ...references], [userRecords, references]);
+
   async function sync(change?: MokaRun | string) {
     try {
-      setRecords(await store(change));
+      setUserRecords(await store(change));
       setError('');
     } catch {
-      setError('本地记录读写失败，请检查浏览器存储权限。');
+      setError(
+        locale === 'en'
+          ? 'Failed to read/write local storage. Check browser permissions.'
+          : '本地记录读写失败，请检查浏览器存储权限。'
+      );
     }
   }
   useEffect(() => {
     const w = new Worker(new URL('../workers/moka.worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
     w.onmessage = (e) => setRun(e.data);
-    w.onerror = () => setError('摩卡壶引擎加载失败，请刷新页面。');
+    w.onerror = () =>
+      setError(
+        locale === 'en' ? 'Failed to load Moka engine. Please reload.' : '摩卡壶引擎加载失败，请刷新页面。'
+      );
     void sync();
     return () => w.terminate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    worker.current?.postMessage({ type: 'locale', locale } satisfies MokaCommand);
+  }, [locale]);
+
   function send(command: MokaCommand) {
     worker.current?.postMessage(command);
   }
   return {
-    current: run ?? { ...fresh(config), heat },
+    current: run ?? { ...fresh(config, locale), heat },
     records,
     error,
     setConfig,
@@ -60,7 +77,7 @@ export function useMoka() {
       setHeat(heat);
       if (run) send({ type: 'heat', heat });
     },
-    start: () => send({ type: 'start', config, heat }),
+    start: () => send({ type: 'start', config, heat, locale }),
     finish: () => send({ type: 'finish' }),
     reset: () => {
       setHeat(60);

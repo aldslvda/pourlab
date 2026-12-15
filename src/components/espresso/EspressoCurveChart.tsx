@@ -1,5 +1,6 @@
 import React from 'react';
 import type { EspressoPoint, EspressoProfilePreset } from '../../core/espresso-engine/espressoEngine';
+import { useI18n } from '../../i18n/locale';
 
 interface EspressoCurveChartProps {
   history: EspressoPoint[];
@@ -7,6 +8,7 @@ interface EspressoCurveChartProps {
 }
 
 export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history, preset }) => {
+  const { L } = useI18n();
   const W = 380;
   const H = 155;
   const padL = 32;
@@ -41,8 +43,12 @@ export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history,
   return (
     <div className="rounded-2xl bg-espresso-900/80 border border-crema-500/15 p-3 space-y-1.5">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-semibold text-crema-200">实时压力 & 流速曲线</span>
-        <span className="text-[10px] text-crema-400">虚线 = 推荐压杆曲线</span>
+        <span className="font-semibold text-crema-200">
+          {L('实时压力 & 流速曲线', 'Live Pressure & Flow Curve')}
+        </span>
+        <span className="text-[10px] text-crema-400">
+          {L('虚线 = 推荐压杆曲线', 'Dashed = Target Profile')}
+        </span>
       </div>
 
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
@@ -101,13 +107,14 @@ export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history,
 
       <div className="flex flex-wrap items-center gap-3.5 text-[10px] text-crema-300">
         <span className="flex items-center gap-1">
-          <i className="w-3 h-0.5 bg-amber-500 inline-block" /> 实测压力 (Bar)
+          <i className="w-3 h-0.5 bg-amber-500 inline-block" /> {L('实测压力 (Bar)', 'Pressure (Bar)')}
         </span>
         <span className="flex items-center gap-1">
-          <i className="w-3 h-0.5 bg-sky-400 inline-block" /> 流速 (g/s)
+          <i className="w-3 h-0.5 bg-sky-400 inline-block" /> {L('流速 (g/s)', 'Flow (g/s)')}
         </span>
         <span className="flex items-center gap-1">
-          <i className="w-3 h-0.5 border-b border-dashed border-amber-300/60 inline-block" /> 目标压感参考
+          <i className="w-3 h-0.5 border-b border-dashed border-amber-300/60 inline-block" />{' '}
+          {L('目标压感参考', 'Target Guide')}
         </span>
       </div>
     </div>

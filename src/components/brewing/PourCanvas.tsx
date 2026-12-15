@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, AlertTriangle, BookOpen } from 'lucide-react';
 import type { BrewRecipe, PourInput, QualityLevel, SimulationSnapshot } from '../../core/types';
 import { V60_GEOMETRY } from '../../equipment/v60/v60';
+import { useI18n } from '../../i18n/locale';
 import { V60CanvasRenderer } from '../../rendering/canvas/V60CanvasRenderer';
 
 interface PourCanvasProps {
@@ -188,7 +189,18 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
     onFlowRateWheel(delta);
   };
 
+  const { L } = useI18n();
   const phaseInfo = PHASE_LABELS[snapshot.phase];
+  const phaseText =
+    snapshot.phase === 'idle'
+      ? L('准备就绪 · 按住画布开始注水', 'Ready · Hold canvas to pour')
+      : snapshot.phase === 'bloom'
+        ? L('闷蒸排气 Bloom', 'Blooming')
+        : snapshot.phase === 'pouring'
+          ? L('注水萃取中 Pouring', 'Pouring')
+          : snapshot.phase === 'drawdown'
+            ? L('自然滤干 Drawdown', 'Drawdown')
+            : L('冲煮完成 Completed', 'Completed');
   const isBypassing = snapshot.isPouring && snapshot.pourRadius > V60_GEOMETRY.bypassRadiusThreshold;
 
   const activeStepIdx = Math.max(
@@ -224,7 +236,7 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border backdrop-blur-md ${phaseInfo.color}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${snapshot.isPouring ? 'bg-amber-400 animate-ping' : 'bg-current'}`} />
-              {phaseInfo.text}
+              {phaseText}
             </span>
 
             {activeStep && snapshot.phase !== 'completed' && (
@@ -249,7 +261,7 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
           {isBypassing && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-red-950/90 text-red-200 border border-red-500/40 backdrop-blur-md w-fit">
               <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
-              水流贴近滤纸壁，正在产生旁路水
+              {L('水流贴近滤纸壁，正在产生旁路水', 'Pouring on paper wall — filter bypass!')}
             </span>
           )}
         </div>
@@ -263,27 +275,27 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
               ? 'bg-emerald-900/80 text-emerald-200 border-emerald-400/50'
               : 'bg-espresso-900/75 text-crema-300 border-crema-500/20 hover:bg-espresso-800'
           }`}
-          title="切换粉床实时萃取透视"
+          title={L('切换粉床实时萃取透视', 'Toggle live bed extraction X-ray')}
         >
           {showBedXray ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">粉床透视</span>
+          <span className="hidden sm:inline">{L('粉床透视', 'Bed X-Ray')}</span>
         </button>
       </div>
 
       {/* Left floating compact live physics telemetry */}
       <div className="pointer-events-none absolute left-3 bottom-14 hidden sm:flex flex-col gap-1.5 text-[11px] font-mono">
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">粉床均温</div>
+          <div className="text-crema-400/80">{L('粉床均温', 'Bed Temp')}</div>
           <div className="text-crema-100 font-semibold tabular-nums">{snapshot.bedAvgTempC.toFixed(1)} °C</div>
         </div>
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">实时 TDS / EY</div>
+          <div className="text-crema-400/80">{L('实时 TDS / EY', 'Live TDS / EY')}</div>
           <div className="text-amber-300 font-semibold tabular-nums">
             {snapshot.tdsPct.toFixed(2)}% / {snapshot.extractionYieldPct.toFixed(1)}%
           </div>
         </div>
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">流速 (注 / 滤)</div>
+          <div className="text-crema-400/80">{L('流速 (注 / 滤)', 'Flow (In / Out)')}</div>
           <div className="text-sky-300 font-semibold tabular-nums">
             {snapshot.pourRateGs.toFixed(1)} / {snapshot.drawdownRateGs.toFixed(1)} g/s
           </div>
@@ -294,8 +306,12 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
       {snapshot.phase === 'idle' && (
         <div className="pointer-events-none absolute bottom-12 inset-x-2 flex flex-col items-center gap-1.5">
           <div className="px-3 py-1 rounded-full bg-espresso-900/85 border border-crema-500/25 text-[11px] text-crema-200 shadow-lg text-center">
-            <span className="hidden sm:inline">按住左键画圈注水 · 滚轮调流速</span>
-            <span className="sm:hidden">按住滤杯拖动绕圈，或长按下方橙色按钮注水</span>
+            <span className="hidden sm:inline">
+              {L('按住左键画圈注水 · 滚轮调流速', 'Hold click to spiral pour · Scroll to adjust flow')}
+            </span>
+            <span className="sm:hidden">
+              {L('按住滤杯拖动绕圈，或长按下方橙色按钮注水', 'Drag on dripper to spiral pour, or hold orange button')}
+            </span>
           </div>
           {onOpenGuide && (
             <button
@@ -304,7 +320,7 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
               className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-[11px] font-medium text-amber-200 backdrop-blur-md shadow transition"
             >
               <BookOpen className="w-3 h-3" />
-              <span>第一次玩？查看 30 秒新手操作说明</span>
+              <span>{L('第一次玩？查看 30 秒新手操作说明', 'New here? 30-sec Quick Guide')}</span>
             </button>
           )}
         </div>

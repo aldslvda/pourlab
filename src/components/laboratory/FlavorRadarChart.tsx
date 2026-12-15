@@ -1,5 +1,6 @@
 import React from 'react';
 import type { FlavorProfile } from '../../core/types';
+import { useI18n } from '../../i18n/locale';
 
 interface FlavorRadarChartProps {
   primary: FlavorProfile;
@@ -8,20 +9,26 @@ interface FlavorRadarChartProps {
   secondaryLabel?: string;
 }
 
-const AXES: Array<{ key: keyof Pick<FlavorProfile, 'acidity' | 'sweetness' | 'bitterness' | 'body' | 'clarity'>; label: string }> = [
-  { key: 'acidity', label: '酸质 Acidity' },
-  { key: 'sweetness', label: '甜感 Sweet' },
-  { key: 'clarity', label: '干净度 Clarity' },
-  { key: 'body', label: '醇厚度 Body' },
-  { key: 'bitterness', label: '苦感 Bitter' },
-];
-
 export const FlavorRadarChart: React.FC<FlavorRadarChartProps> = ({
   primary,
-  primaryLabel = '本次冲煮',
+  primaryLabel,
   secondary,
-  secondaryLabel = '对比组',
+  secondaryLabel,
 }) => {
+  const { L } = useI18n();
+  const pLabel = primaryLabel ?? L('本次冲煮', 'Current');
+  const sLabel = secondaryLabel ?? L('对照组', 'Ref B');
+
+  const AXES: Array<{
+    key: keyof Pick<FlavorProfile, 'acidity' | 'sweetness' | 'bitterness' | 'body' | 'clarity'>;
+    label: string;
+  }> = [
+    { key: 'acidity', label: L('酸质 Acidity', 'Acidity') },
+    { key: 'sweetness', label: L('甜感 Sweet', 'Sweetness') },
+    { key: 'clarity', label: L('干净度 Clarity', 'Clarity') },
+    { key: 'body', label: L('醇厚度 Body', 'Body') },
+    { key: 'bitterness', label: L('苦感 Bitter', 'Bitterness') },
+  ];
   const size = 250;
   const cx = size / 2;
   const cy = size / 2;
@@ -110,10 +117,10 @@ export const FlavorRadarChart: React.FC<FlavorRadarChartProps> = ({
       {secondary && (
         <div className="flex justify-center gap-4 text-[11px] text-crema-300 pt-1">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> {primaryLabel}
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> {pLabel}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> {secondaryLabel}
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> {sLabel}
           </span>
         </div>
       )}

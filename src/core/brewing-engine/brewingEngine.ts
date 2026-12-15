@@ -11,9 +11,11 @@ import { V60_GEOMETRY } from '../../equipment/v60/v60';
 import { createInitialPhysicsState, stepPhysics, type PhysicsState } from '../physics-engine/physicsEngine';
 import { computeFlavorProfile } from '../flavor-engine/flavorEngine';
 import { computeBrewScore } from '../scoring-engine/scoringEngine';
+import type { Locale } from '../../i18n/locale';
 
 export class BrewingEngine {
   private config: BrewConfig;
+  private locale: Locale = 'zh';
   private physics: PhysicsState;
   private timeSec = 0;
   private phase: BrewPhase = 'idle';
@@ -70,6 +72,10 @@ export class BrewingEngine {
         this.physics = createInitialPhysicsState(this.config, bean);
       }
     }
+  }
+
+  public setLocale(locale: Locale): void {
+    this.locale = locale;
   }
 
   public setPourInput(input: Partial<PourInput>): void {
@@ -218,6 +224,7 @@ export class BrewingEngine {
       doseG: this.config.doseG,
       timeSec: this.timeSec,
       targetTimeSec: recipe.targetTimeSec,
+      locale: this.locale,
     });
 
     const agitationAvg =
@@ -233,6 +240,7 @@ export class BrewingEngine {
       bypassPct,
       avgBedTempC: this.physics.bedAvgTempC,
       agitationAvg,
+      locale: this.locale,
     });
 
     return {

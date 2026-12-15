@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, Circle, Clock } from 'lucide-react';
 import type { BrewRecipe, SimulationSnapshot } from '../../core/types';
+import { useI18n } from '../../i18n/locale';
 
 interface PhaseGuideProps {
   recipe: BrewRecipe;
@@ -14,6 +15,7 @@ function fmtTime(sec: number): string {
 }
 
 export const PhaseGuide: React.FC<PhaseGuideProps> = ({ recipe, snapshot }) => {
+  const { L } = useI18n();
   const activeStepIndex = recipe.steps.findIndex(
     (s, idx) =>
       snapshot.timeSec >= s.startSec &&
@@ -27,10 +29,12 @@ export const PhaseGuide: React.FC<PhaseGuideProps> = ({ recipe, snapshot }) => {
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-crema-200">
           <Clock className="w-3.5 h-3.5 text-amber-400" />
-          <span>冲煮步骤指南 · {recipe.name}</span>
+          <span>
+            {L('冲煮步骤指南', 'Recipe Steps')} · {recipe.name}
+          </span>
         </div>
         <span className="text-[11px] font-mono text-crema-400 tabular-nums">
-          目标 {fmtTime(recipe.targetTimeSec)}
+          {L('目标', 'Target')} {fmtTime(recipe.targetTimeSec)}
         </span>
       </div>
 

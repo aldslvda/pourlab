@@ -1,5 +1,7 @@
 import type { BeanProfile, FlavorProfile } from '../types';
 import { getBeanById } from '../../data/beans/beans';
+import type { Locale } from '../../i18n/locale';
+import { getBeanDisplay } from '../../i18n/dataLocale';
 
 export type EspressoPhase = 'idle' | 'preinfusion' | 'extracting' | 'completed';
 
@@ -156,6 +158,7 @@ function clamp(v: number, min: number, max: number): number {
 
 export class EspressoEngine {
   private config: EspressoConfig;
+  private locale: Locale = 'zh';
   private timeSec = 0;
   private phase: EspressoPhase = 'idle';
   private targetPressureBar = 0;
@@ -227,6 +230,10 @@ export class EspressoEngine {
 
   public updateConfig(partial: Partial<EspressoConfig>): void {
     this.config = { ...this.config, ...partial };
+  }
+
+  public setLocale(locale: Locale): void {
+    this.locale = locale;
   }
 
   public setTargetPressure(bar: number): void {
@@ -442,6 +449,9 @@ export class EspressoEngine {
   }
 
   private computeFlavor(bean: BeanProfile, ey: number, tds: number, channelingPct: number): FlavorProfile {
+    const en = this.locale === 'en';
+    const beanNotes = getBeanDisplay(bean, this.locale).tastingNotes;
+
     if (ey < 1 || this.yieldG < 2) {
       return {
         acidity: 0,
@@ -451,7 +461,9 @@ export class EspressoEngine {
         clarity: 0,
         balance: 0,
         notes: [],
-        descriptor: '拉动压杆施加 2–3 Bar 开始预浸泡…',
+        descriptor: en
+          ? 'Pull lever to 2–3 Bar to start pre-infusion…'
+          : '拉动压杆施加 2–3 Bar 开始预浸泡…',
       };
     }
 
@@ -477,26 +489,34 @@ export class EspressoEngine {
     const balance = clamp(eyBal * 0.45 + tdsBal * 0.35 + (100 - channelingPct) * 0.2, 0, 100);
 
     const notes: string[] = [];
-    if (this.cremaMm >= 3.5) notes.push('绵密黄金油脂');
+    if (this.cremaMm >= 3.5) notes.push(en ? 'Rich Golden Crema' : '绵密黄金油脂');
     if (ey < 17.5) {
-      notes.push('尖锐果酸', '尾段偏薄');
+      notes.push(en ? 'Sharp Acidity' : '尖锐果酸', en ? 'Thin Finish' : '尾段偏薄');
     } else if (ey <= 22.2) {
-      notes.push(...bean.tastingNotes.slice(0, 3));
-      if (body >= 82) notes.push('糖浆醇厚感');
+      notes.push(...beanNotes.slice(0, 3));
+      if (body >= 82) notes.push(en ? 'Syrupy Body' : '糖浆醇厚感');
     } else {
-      notes.push('焦苦浓烈', '烟熏余韵');
+      notes.push(en ? 'Intense Roast Bitter' : '焦苦浓烈', en ? 'Smoky Finish' : '烟熏余韵');
     }
-    if (channelingPct > 28) notes.push('通道杂涩');
+    if (channelingPct > 28) notes.push(en ? 'Channeling Astringency' : '通道杂涩');
 
-    let descriptor = '油脂绵密、酸甜均衡的优质浓缩';
+    let descriptor = en ? 'Silky crema with balanced espresso sweetness' : '油脂绵密、酸甜均衡的优质浓缩';
     if (channelingPct > 35) {
-      descriptor = '存在明显通道效应：前酸后苦且夹杂涩感，建议先低压预浸再平稳升压';
+      descriptor = en
+        ? 'Severe channeling: sour-bitter clash and astringency. Pre-infuse gently before ramping.'
+        : '存在明显通道效应：前酸后苦且夹杂涩感，建议先低压预浸再平稳升压';
     } else if (ey < 17.5) {
-      descriptor = '萃取不足，酸质偏锐且甜感未完全释放，可调细研磨或放慢流速';
+      descriptor = en
+        ? 'Under-extracted: sharp acidity with muted sweetness. Grind finer or slow the shot.'
+        : '萃取不足，酸质偏锐且甜感未完全释放，可调细研磨或放慢流速';
     } else if (ey > 22.5) {
-      descriptor = '略微过萃，苦感偏强、尾段发干，可调粗研磨或尾段顺势降压';
+      descriptor = en
+        ? 'Slightly over-extracted: bitter and dry finish. Grind coarser or taper pressure earlier.'
+        : '略微过萃，苦感偏强、尾段发干，可调粗研磨或尾段顺势降压';
     } else if (balance >= 84 && channelingPct < 15) {
-      descriptor = '教科书级拉杆浓缩！糖浆般醇厚顺滑，甜感饱满且油脂细腻';
+      descriptor = en
+        ? 'Textbook manual lever shot! Syrupy texture, rich sweetness, and velvety crema.'
+        : '教科书级拉杆浓缩！糖浆般醇厚顺滑，甜感饱满且油脂细腻';
     }
 
     return {
@@ -512,27 +532,31 @@ export class EspressoEngine {
   }
 
   private computeScore(ey: number, tds: number, channelingPct: number): EspressoScore {
+    const en = this.locale === 'en';
     const preset = getEspressoPresetById(this.config.presetId);
     const ratio = this.config.doseG > 0 ? this.yieldG / this.config.doseG : 0;
 
-    let styleLabel = '标准浓缩 Normale (1:2)';
-    if (ratio < 1.65) styleLabel = '精萃 Ristretto (<1:1.6)';
-    else if (ratio > 2.35) styleLabel = '长萃 Lungo (>1:2.4)';
+    let styleLabel = en ? 'Normale Espresso (1:2)' : '标准浓缩 Normale (1:2)';
+    if (ratio < 1.65) styleLabel = en ? 'Ristretto (<1:1.6)' : '精萃 Ristretto (<1:1.6)';
+    else if (ratio > 2.35) styleLabel = en ? 'Lungo (>1:2.4)' : '长萃 Lungo (>1:2.4)';
 
     if (ey < 1 || this.yieldG < 2) {
       return {
         overallScore: 0,
         grade: 'D',
-        styleLabel: '待机就绪',
+        styleLabel: en ? 'Ready' : '待机就绪',
         preinfusionQualityPct: 0,
         pressureStabilityPct: 100,
         channelingPct: 0,
         cremaMm: 0,
-        feedback: ['向下拉动压杆至 2–3 Bar 预浸泡 5–8 秒，再平稳压至 9 Bar 开始萃取。'],
+        feedback: [
+          en
+            ? 'Pull lever to 2–3 Bar for 5–8s pre-infusion, then ramp smoothly to 9 Bar.'
+            : '向下拉动压杆至 2–3 Bar 预浸泡 5–8 秒，再平稳压至 9 Bar 开始萃取。',
+        ],
       };
     }
 
-    // Ideal espresso EY 18-22%, TDS 8-11.5% (or 6.5-9.5% for 1:2.5 Turbo)
     const idealTds = this.config.presetId === 'turbo-shot' ? 8.2 : 9.8;
     const eyErr = ey < 18 ? 18 - ey : ey > 22 ? ey - 22 : Math.abs(ey - 20.2) * 0.25;
     const eyScore = clamp(100 - eyErr * 14, 0, 100);
@@ -546,7 +570,6 @@ export class EspressoEngine {
         : clamp(100 - Math.abs(this.preinfusionSec - 6.5) * 12, 25, 95)
     );
 
-    // Pressure curve stability: penalize mid-shot unseating (0 Bar drops), violent swings, and >9.6 Bar spikes
     const jitterPenalty = this.pressureJitterAccum * 2.2;
     const unseatPenalty = this.unseatCount * 22;
     const overPressPenalty = this.overPressureSec * 7.5;
@@ -566,7 +589,6 @@ export class EspressoEngine {
       preinfusionQualityPct * 0.1 +
       timeScore * 0.08;
 
-    // Severe instability / repeated puck unseating cannot achieve a high score
     if (this.unseatCount >= 2 || pressureStabilityPct < 45) {
       raw = Math.min(raw, 64);
     } else if (this.unseatCount >= 1) {
@@ -579,31 +601,67 @@ export class EspressoEngine {
 
     const feedback: string[] = [];
     if (this.unseatCount > 0) {
-      feedback.push(`萃取中途泄压归零后再次加压（${this.unseatCount} 次），粉饼移位开裂造成严重通道，请保持连续施压！`);
+      feedback.push(
+        en
+          ? `Pressure dropped to 0 Bar and re-ramped mid-shot (${this.unseatCount}×), unseating the puck and causing severe channeling!`
+          : `萃取中途泄压归零后再次加压（${this.unseatCount} 次），粉饼移位开裂造成严重通道，请保持连续施压！`
+      );
     }
     if (pressureStabilityPct < 70) {
-      feedback.push(`控压曲线波动剧烈（稳定度 ${pressureStabilityPct}%），请平滑过渡压力，避免反复猛拉或超 10 Bar 过压。`);
+      feedback.push(
+        en
+          ? `Erratic pressure profile (stability ${pressureStabilityPct}%): ramp and taper smoothly without spiking above 10 Bar.`
+          : `控压曲线波动剧烈（稳定度 ${pressureStabilityPct}%），请平滑过渡压力，避免反复猛拉或超 10 Bar 过压。`
+      );
     }
     if (ey < 18) {
-      feedback.push('萃取率偏低 (<18%)：建议调细研磨 15–20µm 或提高 1–2°C 水温，延长萃取时间。');
+      feedback.push(
+        en
+          ? 'Low extraction (<18%): grind 15–20µm finer or raise water temp 1–2°C.'
+          : '萃取率偏低 (<18%)：建议调细研磨 15–20µm 或提高 1–2°C 水温，延长萃取时间。'
+      );
     } else if (ey > 22) {
-      feedback.push('萃取率偏高 (>22%)：可适当调粗研磨，或后半段顺势把压力降到 5–6 Bar 减少尾段苦涩。');
+      feedback.push(
+        en
+          ? 'High extraction (>22%): grind coarser or taper pressure to 5–6 Bar in the second half.'
+          : '萃取率偏高 (>22%)：可适当调粗研磨，或后半段顺势把压力降到 5–6 Bar 减少尾段苦涩。'
+      );
     } else if (this.unseatCount === 0 && pressureStabilityPct >= 75) {
-      feedback.push('萃取率精准落在 18%–22% 黄金意式区间，控压稳定顺滑，风味表现优秀！');
+      feedback.push(
+        en
+          ? 'Extraction nailed the 18%–22% sweet spot with smooth lever control!'
+          : '萃取率精准落在 18%–22% 黄金意式区间，控压稳定顺滑，风味表现优秀！'
+      );
     }
 
     if (channelingPct > 22) {
-      feedback.push(`检测到通道效应 (${Math.round(channelingPct)}%)：建议先用 2–3 Bar 预浸泡 5–8 秒润透粉饼，避免直接猛压或剧烈晃杆。`);
+      feedback.push(
+        en
+          ? `Channeling detected (${Math.round(channelingPct)}%): pre-infuse at 2–3 Bar for 5–8s and avoid jerky lever pulls.`
+          : `检测到通道效应 (${Math.round(channelingPct)}%)：建议先用 2–3 Bar 预浸泡 5–8 秒润透粉饼，避免直接猛压或剧烈晃杆。`
+      );
     }
 
     if (this.timeSec < minT - 3 && this.yieldG >= this.config.targetYieldG * 0.7) {
-      feedback.push(`流速偏快（${this.timeSec.toFixed(0)}s），粉饼阻力偏小，建议调细研磨或加大填压力度。`);
+      feedback.push(
+        en
+          ? `Shot ran fast (${this.timeSec.toFixed(0)}s): grind finer or use a firmer tamp.`
+          : `流速偏快（${this.timeSec.toFixed(0)}s），粉饼阻力偏小，建议调细研磨或加大填压力度。`
+      );
     } else if (this.timeSec > maxT + 5) {
-      feedback.push(`流速偏慢（${this.timeSec.toFixed(0)}s），粉饼阻力过大接近堵粉，建议调粗研磨 15–25µm。`);
+      feedback.push(
+        en
+          ? `Shot ran slow (${this.timeSec.toFixed(0)}s): puck resistance is high; grind 15–25µm coarser.`
+          : `流速偏慢（${this.timeSec.toFixed(0)}s），粉饼阻力过大接近堵粉，建议调粗研磨 15–25µm。`
+      );
     }
 
     if (this.peakPressureBar < 5.2 && this.yieldG > 10) {
-      feedback.push('峰值压力偏低，Crema 油脂较少，经典意式建议中段拉到 7–9 Bar。');
+      feedback.push(
+        en
+          ? 'Peak pressure was low with thin crema; aim for 7–9 Bar mid-shot for classic espresso.'
+          : '峰值压力偏低，Crema 油脂较少，经典意式建议中段拉到 7–9 Bar。'
+      );
     }
 
     return {

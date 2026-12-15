@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { TimeSeriesPoint } from '../../core/types';
+import { useI18n } from '../../i18n/locale';
 
 interface FlowCurvesChartProps {
   history: TimeSeriesPoint[];
@@ -9,6 +10,7 @@ interface FlowCurvesChartProps {
 type CurveMode = 'flow' | 'temp-tds';
 
 export const FlowCurvesChart: React.FC<FlowCurvesChartProps> = ({ history, compareHistory }) => {
+  const { L } = useI18n();
   const [mode, setMode] = useState<CurveMode>('flow');
 
   const W = 400;
@@ -43,7 +45,7 @@ export const FlowCurvesChart: React.FC<FlowCurvesChartProps> = ({ history, compa
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-crema-200">实时萃取动态曲线</div>
+        <div className="text-xs font-semibold text-crema-200">{L('实时萃取动态曲线', 'Live Extraction Curves')}</div>
         <div className="inline-flex rounded-lg bg-espresso-950 p-0.5 border border-crema-500/15 text-[11px]">
           <button
             type="button"
@@ -52,7 +54,7 @@ export const FlowCurvesChart: React.FC<FlowCurvesChartProps> = ({ history, compa
               mode === 'flow' ? 'bg-amber-600/30 text-amber-200 font-medium' : 'text-crema-400'
             }`}
           >
-            流速 (g/s)
+            {L('流速 (g/s)', 'Flow (g/s)')}
           </button>
           <button
             type="button"
@@ -61,14 +63,14 @@ export const FlowCurvesChart: React.FC<FlowCurvesChartProps> = ({ history, compa
               mode === 'temp-tds' ? 'bg-amber-600/30 text-amber-200 font-medium' : 'text-crema-400'
             }`}
           >
-            萃取率 / 温度
+            {L('萃取率 / 温度', 'EY % / Temp')}
           </button>
         </div>
       </div>
 
       {history.length < 2 ? (
         <div className="h-[190px] rounded-xl bg-espresso-950/80 border border-crema-500/10 flex items-center justify-center text-xs text-crema-400">
-          开始注水后将实时绘制曲线…
+          {L('开始注水后将实时绘制曲线…', 'Start pouring to plot live curves…')}
         </div>
       ) : (
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
@@ -160,28 +162,28 @@ export const FlowCurvesChart: React.FC<FlowCurvesChartProps> = ({ history, compa
         {mode === 'flow' ? (
           <>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-amber-500 inline-block" /> 注水流速 (g/s)
+              <span className="w-3 h-0.5 bg-amber-500 inline-block" /> {L('注水流速 (g/s)', 'Pour Rate (g/s)')}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-emerald-400 inline-block" /> 下渗滴滤流速 (g/s)
+              <span className="w-3 h-0.5 bg-emerald-400 inline-block" /> {L('下渗滴滤流速 (g/s)', 'Drawdown (g/s)')}
             </span>
             {compareHistory && (
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> 对比组滤速
+                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> {L('对比组滤速', 'Ref B Drawdown')}
               </span>
             )}
           </>
         ) : (
           <>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-amber-400 inline-block" /> 萃取率 EY (%)
+              <span className="w-3 h-0.5 bg-amber-400 inline-block" /> {L('萃取率 EY (%)', 'EY (%)')}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-orange-500 inline-block" /> 粉床温度 (65-100°C)
+              <span className="w-3 h-0.5 bg-orange-500 inline-block" /> {L('粉床温度 (65-100°C)', 'Bed Temp (65–100°C)')}
             </span>
             {compareHistory && (
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> 对比组 EY
+                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> {L('对比组 EY', 'Ref B EY')}
               </span>
             )}
           </>

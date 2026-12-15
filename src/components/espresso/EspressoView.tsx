@@ -9,6 +9,8 @@ import {
 } from '../../core/espresso-engine/espressoEngine';
 import type { QualityLevel } from '../../core/types';
 import { BEAN_PROFILES, getBeanById } from '../../data/beans/beans';
+import { useI18n, type Locale } from '../../i18n/locale';
+import { getBeanDisplay, localizeEspressoPreset } from '../../i18n/dataLocale';
 import { EspressoCanvas } from './EspressoCanvas';
 import { EspressoCurveChart } from './EspressoCurveChart';
 
@@ -25,7 +27,13 @@ interface EspressoViewProps {
   onOpenGuide?: () => void;
 }
 
-function espressoGrindHint(microns: number): string {
+function espressoGrindHint(microns: number, locale: Locale): string {
+  if (locale === 'en') {
+    if (microns < 205) return 'Extra Fine (Choke risk)';
+    if (microns < 245) return 'Classic Espresso';
+    if (microns < 285) return 'Coarser (Turbo Shot)';
+    return 'Too Coarse (Gusher)';
+  }
   if (microns < 205) return '极细 (易堵粉/慢流)';
   if (microns < 245) return '经典意式细度';
   if (microns < 285) return '偏粗 (Turbo 适用)';
@@ -44,14 +52,15 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
   onReset,
   onOpenGuide,
 }) => {
+  const { locale, L } = useI18n();
   const [paramsExpanded, setParamsExpanded] = useState<boolean>(snapshot.phase === 'idle');
 
   useEffect(() => {
     setParamsExpanded(snapshot.phase === 'idle');
   }, [snapshot.phase]);
 
-  const preset = getEspressoPresetById(config.presetId);
-  const bean = getBeanById(config.beanId);
+  const preset = localizeEspressoPreset(getEspressoPresetById(config.presetId), locale);
+  const bean = getBeanDisplay(getBeanById(config.beanId), locale);
   const locked = snapshot.phase !== 'idle';
   const ratio = (config.targetYieldG / Math.max(1, config.doseG)).toFixed(1);
 
@@ -74,13 +83,13 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
         {/* 4 Live KPI boxes */}
         <div className="grid grid-cols-4 gap-2">
           <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-2 text-center">
-            <div className="text-[10px] text-crema-400">压力</div>
+            <div className="text-[10px] text-crema-400">{L('压力', 'Pressure')}</div>
             <div className="text-sm font-mono font-bold text-amber-300 tabular-nums">
               {snapshot.actualPressureBar.toFixed(1)}b
             </div>
           </div>
           <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-2 text-center">
-            <div className="text-[10px] text-crema-400">液重</div>
+            <div className="text-[10px] text-crema-400">{L('液重', 'Yield')}</div>
             <div className="text-sm font-mono font-bold text-crema-100 tabular-nums">
               {snapshot.yieldG.toFixed(1)}g
             </div>
@@ -92,7 +101,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
             </div>
           </div>
           <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-2 text-center">
-            <div className="text-[10px] text-crema-400">萃取率</div>
+            <div className="text-[10px] text-crema-400">{L('萃取率', 'EY %')}</div>
             <div className="text-sm font-mono font-bold text-sky-300 tabular-nums">
               {snapshot.extractionYieldPct.toFixed(1)}%
             </div>
@@ -104,7 +113,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-crema-200">
               <Gauge className="w-3.5 h-3.5 text-amber-400" />
-              手压拉杆压力控制
+              {L('手压拉杆压力控制', 'Manual Lever Pressure')}
             </label>
             <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
               {sliderBar.toFixed(1)} Bar
@@ -124,15 +133,15 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
 
           <div className="grid grid-cols-4 gap-1.5">
             {[
-              { label: '0 泄压', bar: 0, activeClass: 'bg-espresso-700 text-crema-100 border-crema-400/50' },
-              { label: '2.5 预浸', bar: 2.5, activeClass: 'bg-amber-600/35 text-amber-200 border-amber-400/60' },
-              { label: '6 尾段', bar: 6, activeClass: 'bg-sky-600/35 text-sky-200 border-sky-400/60' },
+              { label: L('0 泄压', '0 Vent'), bar: 0, activeClass: 'bg-espresso-700 text-crema-100 border-crema-400/50' },
+              { label: L('2.5 预浸', '2.5 Pre'), bar: 2.5, activeClass: 'bg-amber-600/35 text-amber-200 border-amber-400/60' },
+              { label: L('6 尾段', '6 Taper'), bar: 6, activeClass: 'bg-sky-600/35 text-sky-200 border-sky-400/60' },
               { label: '9 Bar', bar: 9, activeClass: 'bg-emerald-600/35 text-emerald-200 border-emerald-400/60' },
             ].map((btn) => {
               const isActive = Math.abs(sliderBar - btn.bar) < 0.3 && snapshot.phase !== 'completed';
               return (
                 <button
-                  key={btn.label}
+                  key={btn.bar}
                   type="button"
                   disabled={snapshot.phase === 'completed'}
                   onClick={() => onPressureChange(btn.bar)}
@@ -156,7 +165,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                 className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-900/75 hover:bg-emerald-800 text-emerald-100 border border-emerald-500/35 flex items-center justify-center gap-1.5 transition"
               >
                 <Flag className="w-3.5 h-3.5" />
-                收杯并杯测评分
+                {L('收杯并杯测评分', 'Finish & Cup Shot')}
               </button>
             )}
             <button
@@ -167,7 +176,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
               } py-2 px-3 rounded-xl text-xs font-medium bg-espresso-800 hover:bg-espresso-700 text-crema-200 border border-crema-500/20 flex items-center justify-center gap-1.5 transition`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              重置粉饼
+              {L('重置粉饼', 'Reset Puck')}
             </button>
           </div>
         </div>
@@ -186,12 +195,12 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
               <Coffee className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span className="truncate">
                 {paramsExpanded
-                  ? '意式豆种与萃取参数'
-                  : `${bean.name.split('·')[1]?.trim() || bean.name} · ${config.grindMicrons}µm · ${config.doseG}g→${config.targetYieldG}g (1:${ratio})`}
+                  ? L('意式豆种与萃取参数', 'Espresso Bean & Parameters')
+                  : `${bean.shortName} · ${config.grindMicrons}µm · ${config.doseG}g→${config.targetYieldG}g (1:${ratio})`}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              {locked && <span className="text-[10px] text-amber-400/80">已锁定</span>}
+              {locked && <span className="text-[10px] text-amber-400/80">{L('已锁定', 'Locked')}</span>}
               {paramsExpanded ? (
                 <ChevronUp className="w-3.5 h-3.5 text-crema-400" />
               ) : (
@@ -204,23 +213,28 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] text-crema-400 mb-1">选择咖啡豆</label>
+                  <label className="block text-[11px] text-crema-400 mb-1">{L('选择咖啡豆', 'Coffee Bean')}</label>
                   <select
                     disabled={locked}
                     value={config.beanId}
                     onChange={(e) => onConfigChange({ beanId: e.target.value })}
                     className="w-full rounded-xl bg-espresso-950 border border-crema-500/20 px-2.5 py-2 text-xs text-crema-100 disabled:opacity-60"
                   >
-                    {BEAN_PROFILES.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name} ({b.roastLabel})
-                      </option>
-                    ))}
+                    {BEAN_PROFILES.map((b) => {
+                      const disp = getBeanDisplay(b, locale);
+                      return (
+                        <option key={b.id} value={b.id}>
+                          {disp.name} ({disp.roastLabel})
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] text-crema-400 mb-1">推荐压力曲线</label>
+                  <label className="block text-[11px] text-crema-400 mb-1">
+                    {L('推荐压力曲线', 'Pressure Profile')}
+                  </label>
                   <select
                     disabled={locked}
                     value={config.presetId}
@@ -229,7 +243,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                   >
                     {ESPRESSO_PRESETS.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name}
+                        {localizeEspressoPreset(p, locale).name}
                       </option>
                     ))}
                   </select>
@@ -245,10 +259,11 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                   <div className="flex justify-between text-[11px] mb-1">
                     <span className="text-crema-300 flex items-center gap-1">
                       <Sliders className="w-3 h-3 text-amber-400" />
-                      意式研磨度
+                      {L('意式研磨度', 'Espresso Grind')}
                     </span>
                     <span className="font-mono text-crema-100 tabular-nums">
-                      {config.grindMicrons} µm · <span className="text-crema-400">{espressoGrindHint(config.grindMicrons)}</span>
+                      {config.grindMicrons} µm ·{' '}
+                      <span className="text-crema-400">{espressoGrindHint(config.grindMicrons, locale)}</span>
                     </span>
                   </div>
                   <input
@@ -266,7 +281,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
-                      <span className="text-crema-300">粉量</span>
+                      <span className="text-crema-300">{L('粉量', 'Dose')}</span>
                       <span className="font-mono text-crema-100 tabular-nums">{config.doseG} g</span>
                     </div>
                     <input
@@ -282,7 +297,9 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                   </div>
                   <div>
                     <div className="flex justify-between text-[11px] mb-1">
-                      <span className="text-crema-300">目标液重 (1:{ratio})</span>
+                      <span className="text-crema-300">
+                        {L('目标液重', 'Target Yield')} (1:{ratio})
+                      </span>
                       <span className="font-mono text-crema-100 tabular-nums">{config.targetYieldG} g</span>
                     </div>
                     <input
@@ -303,7 +320,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                     <div className="flex justify-between text-[11px] mb-1">
                       <span className="text-crema-300 flex items-center gap-1">
                         <Flame className="w-3 h-3 text-orange-400" />
-                        水温
+                        {L('水温', 'Temp')}
                       </span>
                       <span className="font-mono text-crema-100 tabular-nums">{config.waterTempC} °C</span>
                     </div>
@@ -320,13 +337,13 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="text-[11px] text-crema-300 mb-1">压粉力度</div>
+                    <div className="text-[11px] text-crema-300 mb-1">{L('压粉力度', 'Tamp')}</div>
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
-                          ['light', '轻'],
-                          ['standard', '标准'],
-                          ['heavy', '重'],
+                          ['light', L('轻', 'Light')],
+                          ['standard', L('标准', 'Std')],
+                          ['heavy', L('重', 'Firm')],
                         ] as Array<[TampLevel, string]>
                       ).map(([lvl, label]) => (
                         <button

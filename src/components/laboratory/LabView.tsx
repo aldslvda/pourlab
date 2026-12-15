@@ -3,6 +3,8 @@ import { BarChart3, Coffee, Flame, GitCompare, Sparkles, Activity, Trash2, Save 
 import type { EspressoConfig, EspressoSnapshot } from '../../core/espresso-engine/espressoEngine';
 import type { BrewConfig, SavedBrewRecord, SimulationSnapshot } from '../../core/types';
 import { getBeanById } from '../../data/beans/beans';
+import { useI18n } from '../../i18n/locale';
+import { getBeanDisplay } from '../../i18n/dataLocale';
 import type { SavedEspressoRecord } from '../../storage/espressoDb';
 import { ScaBrewingChart } from './ScaBrewingChart';
 import { FlowCurvesChart } from './FlowCurvesChart';
@@ -45,11 +47,11 @@ export const LabView: React.FC<LabViewProps> = ({
   onSaveCurrentEspresso,
   onDeleteEspressoShot,
 }) => {
+  const { locale, L } = useI18n();
   const [mobileTab, setMobileTab] = useState<MobileTab>('overview');
   const [compareAId, setCompareAId] = useState<string>('current');
 
   const findBestMatchB = (beanId: string, records: SavedBrewRecord[]) => {
-    // Prefer the same bean's built-in golden reference or latest same-bean saved record
     const sameBeanUser = records.find((r) => !r.id.startsWith('ref-') && r.config.beanId === beanId);
     const sameBeanRef = records.find((r) => r.id === `ref-${beanId}`);
     return sameBeanUser?.id ?? sameBeanRef?.id ?? records[0]?.id ?? '';
@@ -57,14 +59,21 @@ export const LabView: React.FC<LabViewProps> = ({
 
   const [compareBId, setCompareBId] = useState<string>(() => findBestMatchB(config.beanId, savedRecords));
 
-  // Auto-switch Group B to match current bean whenever user changes bean
   useEffect(() => {
     setCompareBId(findBestMatchB(config.beanId, savedRecords));
   }, [config.beanId, savedRecords]);
 
   const userRecords = savedRecords.filter((r) => !r.id.startsWith('ref-'));
   const refRecords = savedRecords.filter((r) => r.id.startsWith('ref-'));
-  const currentBean = getBeanById(config.beanId);
+  const currentBean = getBeanDisplay(getBeanById(config.beanId), locale);
+  const formatRecordLabel = (r: SavedBrewRecord) => {
+    if (locale === 'zh') return r.label;
+    const disp = getBeanDisplay(getBeanById(r.config.beanId), 'en');
+    if (r.id.startsWith('ref-')) {
+      return `Golden Ref · ${disp.shortName} (${r.config.waterTempC}°C/${r.config.grindMicrons}µm)`;
+    }
+    return `${disp.shortName} · ${r.config.waterTempC}°C/${r.config.grindMicrons}µm`;
+  };
 
   const resolveRecord = (id: string) => {
     if (id === 'current') {
@@ -109,30 +118,33 @@ export const LabView: React.FC<LabViewProps> = ({
   const recB = resolveRecord(compareBId || savedRecords[0]?.id || '');
 
   const tabs: Array<{ id: MobileTab; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: '概览', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-    { id: 'curves', label: '流速', icon: <Activity className="w-3.5 h-3.5" /> },
-    { id: 'bed', label: '粉床', icon: <Flame className="w-3.5 h-3.5" /> },
-    { id: 'flavor', label: '风味', icon: <Sparkles className="w-3.5 h-3.5" /> },
-    { id: 'compare', label: 'A/B 对比', icon: <GitCompare className="w-3.5 h-3.5" /> },
+    { id: 'overview', label: L('概览', 'Overview'), icon: <BarChart3 className="w-3.5 h-3.5" /> },
+    { id: 'curves', label: L('流速', 'Curves'), icon: <Activity className="w-3.5 h-3.5" /> },
+    { id: 'bed', label: L('粉床', 'Bed'), icon: <Flame className="w-3.5 h-3.5" /> },
+    { id: 'flavor', label: L('风味', 'Flavor'), icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'compare', label: L('A/B 对比', 'A/B'), icon: <GitCompare className="w-3.5 h-3.5" /> },
   ];
 
   const overviewCard = (
     <div className="rounded-2xl bg-espresso-900/85 border border-crema-500/15 p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-crema-100">SCA 萃取控制图 (Brewing Control Chart)</h3>
+          <h3 className="text-sm font-semibold text-crema-100">
+            {L('SCA 萃取控制图 (Brewing Control Chart)', 'SCA Brewing Control Chart')}
+          </h3>
           <p className="text-[11px] text-crema-400">{snapshot.score.scaZoneLabel}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-sm font-bold">
-            {snapshot.score.grade} · {snapshot.score.overallScore}分
+            {snapshot.score.grade} · {snapshot.score.overallScore}
+            {L('分', 'pt')}
           </span>
         </div>
       </div>
 
       <ScaBrewingChart
         primary={{
-          label: '本次冲煮',
+          label: L('本次冲煮', 'Current Brew'),
           ey: snapshot.extractionYieldPct,
           tds: snapshot.tdsPct,
           color: '#fbbf24',
@@ -141,15 +153,15 @@ export const LabView: React.FC<LabViewProps> = ({
 
       <div className="grid grid-cols-3 gap-2 pt-1 text-center">
         <div className="rounded-xl bg-espresso-950/70 p-2 border border-crema-500/10">
-          <div className="text-[10px] text-crema-400">均匀度</div>
+          <div className="text-[10px] text-crema-400">{L('均匀度', 'Uniformity')}</div>
           <div className="text-sm font-mono font-bold text-emerald-300">{snapshot.score.uniformityPct}%</div>
         </div>
         <div className="rounded-xl bg-espresso-950/70 p-2 border border-crema-500/10">
-          <div className="text-[10px] text-crema-400">旁路水比例</div>
+          <div className="text-[10px] text-crema-400">{L('旁路水比例', 'Bypass')}</div>
           <div className="text-sm font-mono font-bold text-orange-300">{snapshot.score.bypassPct}%</div>
         </div>
         <div className="rounded-xl bg-espresso-950/70 p-2 border border-crema-500/10">
-          <div className="text-[10px] text-crema-400">闷蒸质量</div>
+          <div className="text-[10px] text-crema-400">{L('闷蒸质量', 'Bloom')}</div>
           <div className="text-sm font-mono font-bold text-sky-300">{snapshot.score.bloomQualityPct}%</div>
         </div>
       </div>
@@ -177,8 +189,10 @@ export const LabView: React.FC<LabViewProps> = ({
   const flavorCard = (
     <div className="rounded-2xl bg-espresso-900/85 border border-crema-500/15 p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-crema-100">风味感官雷达</h3>
-        <span className="text-xs font-mono text-amber-300">平衡度 {snapshot.flavor.balance}/100</span>
+        <h3 className="text-sm font-semibold text-crema-100">{L('风味感官雷达', 'Sensory Flavor Radar')}</h3>
+        <span className="text-xs font-mono text-amber-300">
+          {L('平衡度', 'Balance')} {snapshot.flavor.balance}/100
+        </span>
       </div>
       <FlavorRadarChart primary={snapshot.flavor} />
       <p className="text-xs text-crema-200 bg-espresso-950/70 rounded-xl p-2.5 border border-crema-500/10 leading-relaxed">
@@ -199,8 +213,12 @@ export const LabView: React.FC<LabViewProps> = ({
     <div className="rounded-2xl bg-espresso-900/85 border border-crema-500/15 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-crema-100">A/B 实验对比 (IndexedDB 本地记录)</h3>
-          <p className="text-[11px] text-crema-400">对比两次冲煮的参数、萃取曲线、SCA 落点与风味差异</p>
+          <h3 className="text-sm font-semibold text-crema-100">
+            {L('A/B 实验对比 (IndexedDB 本地记录)', 'A/B Experiment Comparison (Local Storage)')}
+          </h3>
+          <p className="text-[11px] text-crema-400">
+            {L('对比两次冲煮的参数、萃取曲线、SCA 落点与风味差异', 'Compare parameters, curves, SCA position, and flavor radar side-by-side')}
+          </p>
         </div>
         {snapshot.waterPouredG > 20 && (
           <button
@@ -209,7 +227,7 @@ export const LabView: React.FC<LabViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-600/90 hover:bg-amber-500 text-espresso-950 transition"
           >
             <Save className="w-3.5 h-3.5" />
-            保存本次实验
+            {L('保存本次实验', 'Save Current Brew')}
           </button>
         )}
       </div>
@@ -217,28 +235,30 @@ export const LabView: React.FC<LabViewProps> = ({
       {/* Selectors */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-xl bg-espresso-950/80 p-2.5 border border-amber-500/30">
-          <label className="block text-[11px] text-amber-300 font-medium mb-1">实验组 A (金色)</label>
+          <label className="block text-[11px] text-amber-300 font-medium mb-1">
+            {L('实验组 A (金色)', 'Experiment A (Gold)')}
+          </label>
           <select
             value={compareAId}
             onChange={(e) => setCompareAId(e.target.value)}
             className="w-full rounded-lg bg-espresso-900 border border-crema-500/20 px-2 py-1.5 text-xs text-crema-100"
           >
             <option value="current">
-              当前冲煮 · {currentBean.name.split('·')[1]?.trim() || currentBean.name} ({config.waterTempC}°C/{config.grindMicrons}µm)
+              {L('当前冲煮', 'Current')} · {currentBean.shortName} ({config.waterTempC}°C/{config.grindMicrons}µm)
             </option>
             {userRecords.length > 0 && (
-              <optgroup label="我的保存记录">
+              <optgroup label={L('我的保存记录', 'My Saved Brews')}>
                 {userRecords.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                    {formatRecordLabel(r)} ({r.grade} · {r.extractionYieldPct}%)
                   </option>
                 ))}
               </optgroup>
             )}
-            <optgroup label="各豆种黄金参考基准">
+            <optgroup label={L('各豆种黄金参考基准', 'Golden Cup References')}>
               {refRecords.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                  {formatRecordLabel(r)} ({r.grade} · {r.extractionYieldPct}%)
                 </option>
               ))}
             </optgroup>
@@ -246,25 +266,27 @@ export const LabView: React.FC<LabViewProps> = ({
         </div>
 
         <div className="rounded-xl bg-espresso-950/80 p-2.5 border border-sky-500/30">
-          <label className="block text-[11px] text-sky-300 font-medium mb-1">对照组 B (天蓝 · 自动匹配同豆种)</label>
+          <label className="block text-[11px] text-sky-300 font-medium mb-1">
+            {L('对照组 B (天蓝 · 自动匹配同豆种)', 'Control B (Blue · Auto-matched Bean)')}
+          </label>
           <select
             value={compareBId || savedRecords[0]?.id || ''}
             onChange={(e) => setCompareBId(e.target.value)}
             className="w-full rounded-lg bg-espresso-900 border border-crema-500/20 px-2 py-1.5 text-xs text-crema-100"
           >
             {userRecords.length > 0 && (
-              <optgroup label="我的保存记录">
+              <optgroup label={L('我的保存记录', 'My Saved Brews')}>
                 {userRecords.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                    {formatRecordLabel(r)} ({r.grade} · {r.extractionYieldPct}%)
                   </option>
                 ))}
               </optgroup>
             )}
-            <optgroup label="各豆种黄金参考基准">
+            <optgroup label={L('各豆种黄金参考基准', 'Golden Cup References')}>
               {refRecords.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                  {formatRecordLabel(r)} ({r.grade} · {r.extractionYieldPct}%)
                 </option>
               ))}
             </optgroup>
@@ -274,26 +296,25 @@ export const LabView: React.FC<LabViewProps> = ({
 
       {recA && recB && (
         <>
-          {/* Metric Diff Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="border-b border-crema-500/15 text-crema-400">
-                  <th className="py-1.5">指标</th>
-                  <th className="py-1.5 text-amber-300">实验 A</th>
-                  <th className="py-1.5 text-sky-300">对照 B</th>
-                  <th className="py-1.5 text-right">差值 (A - B)</th>
+                  <th className="py-1.5">{L('指标', 'Metric')}</th>
+                  <th className="py-1.5 text-amber-300">{L('实验 A', 'Exp A')}</th>
+                  <th className="py-1.5 text-sky-300">{L('对照 B', 'Ref B')}</th>
+                  <th className="py-1.5 text-right">{L('差值 (A - B)', 'Delta (A - B)')}</th>
                 </tr>
               </thead>
               <tbody className="font-mono tabular-nums divide-y divide-crema-500/10">
                 {[
-                  { name: '综合评分', a: recA.overallScore, b: recB.overallScore, unit: '分' },
-                  { name: '萃取率 EY', a: recA.extractionYieldPct, b: recB.extractionYieldPct, unit: '%' },
-                  { name: '浓度 TDS', a: recA.tdsPct, b: recB.tdsPct, unit: '%' },
-                  { name: '水温', a: recA.waterTempC, b: recB.waterTempC, unit: '°C' },
-                  { name: '研磨度', a: recA.grindMicrons, b: recB.grindMicrons, unit: 'µm' },
-                  { name: '总时长', a: recA.timeSec, b: recB.timeSec, unit: 's' },
-                  { name: '粉床均匀度', a: recA.uniformityPct, b: recB.uniformityPct, unit: '%' },
+                  { name: L('综合评分', 'Score'), a: recA.overallScore, b: recB.overallScore, unit: L('分', '') },
+                  { name: L('萃取率 EY', 'EY %'), a: recA.extractionYieldPct, b: recB.extractionYieldPct, unit: '%' },
+                  { name: L('浓度 TDS', 'TDS %'), a: recA.tdsPct, b: recB.tdsPct, unit: '%' },
+                  { name: L('水温', 'Temp'), a: recA.waterTempC, b: recB.waterTempC, unit: '°C' },
+                  { name: L('研磨度', 'Grind'), a: recA.grindMicrons, b: recB.grindMicrons, unit: 'µm' },
+                  { name: L('总时长', 'Time'), a: recA.timeSec, b: recB.timeSec, unit: 's' },
+                  { name: L('粉床均匀度', 'Uniformity'), a: recA.uniformityPct, b: recB.uniformityPct, unit: '%' },
                 ].map((row) => {
                   const diff = Number((row.a - row.b).toFixed(2));
                   return (
@@ -332,9 +353,9 @@ export const LabView: React.FC<LabViewProps> = ({
             <div className="rounded-xl bg-espresso-950/60 p-3 border border-crema-500/10">
               <FlavorRadarChart
                 primary={recA.flavor}
-                primaryLabel="实验 A"
+                primaryLabel={L('实验 A', 'Exp A')}
                 secondary={recB.flavor}
-                secondaryLabel="对照 B"
+                secondaryLabel={L('对照 B', 'Ref B')}
               />
             </div>
           </div>
@@ -347,7 +368,9 @@ export const LabView: React.FC<LabViewProps> = ({
 
       {/* Saved records list */}
       <div className="space-y-1.5 pt-1">
-        <div className="text-[11px] font-medium text-crema-400">已保存的实验记录 ({savedRecords.length})</div>
+        <div className="text-[11px] font-medium text-crema-400">
+          {L('已保存的实验记录', 'Saved Records')} ({savedRecords.length})
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {savedRecords.map((r) => (
             <div
@@ -355,7 +378,7 @@ export const LabView: React.FC<LabViewProps> = ({
               className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-espresso-950/70 border border-crema-500/10 text-xs"
             >
               <div className="min-w-0">
-                <div className="font-medium text-crema-100 truncate">{r.label}</div>
+                <div className="font-medium text-crema-100 truncate">{formatRecordLabel(r)}</div>
                 <div className="text-[10px] font-mono text-crema-400">
                   {r.grade} ({r.overallScore}) · EY {r.extractionYieldPct}% · TDS {r.tdsPct}% · {r.config.waterTempC}°C
                 </div>
@@ -365,7 +388,7 @@ export const LabView: React.FC<LabViewProps> = ({
                   type="button"
                   onClick={() => onDeleteRecord(r.id)}
                   className="p-1.5 rounded-lg text-crema-400 hover:text-red-400 hover:bg-red-950/40 transition"
-                  title="删除记录"
+                  title={L('删除记录', 'Delete record')}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -392,7 +415,7 @@ export const LabView: React.FC<LabViewProps> = ({
             }`}
           >
             <Coffee className="w-3.5 h-3.5 hidden sm:block" />
-            V60 手冲实验
+            {L('V60 手冲实验', 'V60 Lab')}
           </button>
           <button
             type="button"
@@ -404,18 +427,27 @@ export const LabView: React.FC<LabViewProps> = ({
             }`}
           >
             <Flame className="w-3.5 h-3.5 hidden sm:block" />
-            手压浓缩实验
+            {L('手压浓缩实验', 'Espresso Lab')}
           </button>
-          <button type="button" onClick={() => onLabTabChange('moka')}
+          <button
+            type="button"
+            onClick={() => onLabTabChange('moka')}
             className={`px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition ${
-              labTab === 'moka' ? 'bg-amber-500 text-espresso-950 shadow' : 'text-crema-300 hover:text-crema-100'
-            }`}>摩卡壶实验</button>
+              labTab === 'moka'
+                ? 'bg-amber-500 text-espresso-950 shadow'
+                : 'text-crema-300 hover:text-crema-100'
+            }`}
+          >
+            {L('摩卡壶实验', 'Moka Lab')}
+          </button>
         </div>
 
         <span className="text-[11px] text-crema-400 px-2 hidden sm:inline">
-          {labTab === 'moka' ? '炉火与水温 · 首滴时间 · 出液曲线 · A/B 对比' : labTab === 'v60'
-            ? 'SCA 手冲控制图 · 流速与温度曲线 · 6×8 锥形粉床 · A/B 对比'
-            : '意式控制图 · 压力/流速双曲线 · 58mm 粉饼剖面 · A/B 对比'}
+          {labTab === 'moka'
+            ? L('炉火与水温 · 首滴时间 · 出液曲线 · A/B 对比', 'Heat & Boiler Temp · First Drop · Flow Curves · A/B')
+            : labTab === 'v60'
+              ? L('SCA 手冲控制图 · 流速与温度曲线 · 6×8 锥形粉床 · A/B 对比', 'SCA Chart · Flow & Temp Curves · 6×8 Bed · A/B')
+              : L('意式控制图 · 压力/流速双曲线 · 58mm 粉饼剖面 · A/B 对比', 'Espresso Chart · Pressure/Flow · 58mm Puck · A/B')}
         </span>
       </div>
 

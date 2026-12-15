@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { EspressoPoint } from '../../core/espresso-engine/espressoEngine';
+import { useI18n } from '../../i18n/locale';
 
 interface EspressoLabCurvesProps {
   history: EspressoPoint[];
@@ -9,6 +10,7 @@ interface EspressoLabCurvesProps {
 type CurveMode = 'pressure-flow' | 'ey-yield';
 
 export const EspressoLabCurves: React.FC<EspressoLabCurvesProps> = ({ history, compareHistory }) => {
+  const { L } = useI18n();
   const [mode, setMode] = useState<CurveMode>('pressure-flow');
 
   const W = 400;
@@ -43,7 +45,7 @@ export const EspressoLabCurves: React.FC<EspressoLabCurvesProps> = ({ history, c
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-crema-200">手压意式实时曲线</div>
+        <div className="text-xs font-semibold text-crema-200">{L('手压意式实时曲线', 'Espresso Live Curves')}</div>
         <div className="inline-flex rounded-lg bg-espresso-950 p-0.5 border border-crema-500/15 text-[11px]">
           <button
             type="button"
@@ -52,7 +54,7 @@ export const EspressoLabCurves: React.FC<EspressoLabCurvesProps> = ({ history, c
               mode === 'pressure-flow' ? 'bg-amber-600/30 text-amber-200 font-medium' : 'text-crema-400'
             }`}
           >
-            压力 / 流速
+            {L('压力 / 流速', 'Pressure / Flow')}
           </button>
           <button
             type="button"
@@ -61,14 +63,14 @@ export const EspressoLabCurves: React.FC<EspressoLabCurvesProps> = ({ history, c
               mode === 'ey-yield' ? 'bg-amber-600/30 text-amber-200 font-medium' : 'text-crema-400'
             }`}
           >
-            萃取率 / 液重
+            {L('萃取率 / 液重', 'EY % / Yield')}
           </button>
         </div>
       </div>
 
       {history.length < 2 ? (
         <div className="h-[190px] rounded-xl bg-espresso-950/80 border border-crema-500/10 flex items-center justify-center text-xs text-crema-400">
-          去「手压浓缩」拉杆萃取后，这里将展示完整压力与流速曲线…
+          {L('去「手压浓缩」拉杆萃取后，这里将展示完整压力与流速曲线…', 'Pull a shot on the Espresso tab to plot live curves…')}
         </div>
       ) : (
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
@@ -155,28 +157,28 @@ export const EspressoLabCurves: React.FC<EspressoLabCurvesProps> = ({ history, c
         {mode === 'pressure-flow' ? (
           <>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-amber-500 inline-block" /> 实测压力 (0-11 Bar)
+              <span className="w-3 h-0.5 bg-amber-500 inline-block" /> {L('实测压力 (0-11 Bar)', 'Pressure (0–11 Bar)')}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-emerald-400 inline-block" /> 流速 (0-4.5 g/s)
+              <span className="w-3 h-0.5 bg-emerald-400 inline-block" /> {L('流速 (0-4.5 g/s)', 'Flow (0–4.5 g/s)')}
             </span>
             {compareHistory && (
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> 对照组压力
+                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> {L('对照组压力', 'Ref B Pressure')}
               </span>
             )}
           </>
         ) : (
           <>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-amber-400 inline-block" /> 萃取率 EY (%)
+              <span className="w-3 h-0.5 bg-amber-400 inline-block" /> {L('萃取率 EY (%)', 'EY (%)')}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-0.5 bg-violet-400 inline-block" /> 累计液重 (0-55g)
+              <span className="w-3 h-0.5 bg-violet-400 inline-block" /> {L('累计液重 (0-55g)', 'Yield (0–55g)')}
             </span>
             {compareHistory && (
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> 对照组 EY
+                <span className="w-3 h-0.5 bg-sky-400 inline-block" /> {L('对照组 EY', 'Ref B EY')}
               </span>
             )}
           </>

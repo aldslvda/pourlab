@@ -1,13 +1,15 @@
 import { EspressoEngine, type EspressoConfig } from '../core/espresso-engine/espressoEngine';
 import type { QualityLevel } from '../core/types';
+import type { Locale } from '../i18n/locale';
 
 export type EspressoWorkerCommand =
-  | { type: 'init'; config: EspressoConfig; quality: QualityLevel }
+  | { type: 'init'; config: EspressoConfig; quality: QualityLevel; locale?: Locale }
   | { type: 'updateConfig'; partial: Partial<EspressoConfig> }
   | { type: 'setPressure'; bar: number }
   | { type: 'finishNow' }
   | { type: 'reset'; config?: EspressoConfig }
-  | { type: 'setQuality'; quality: QualityLevel };
+  | { type: 'setQuality'; quality: QualityLevel }
+  | { type: 'setLocale'; locale: Locale };
 
 let engine: EspressoEngine | null = null;
 let quality: QualityLevel = 'high';
@@ -40,6 +42,7 @@ self.onmessage = (e: MessageEvent<EspressoWorkerCommand>) => {
     case 'init':
       quality = msg.quality;
       engine = new EspressoEngine(msg.config);
+      if (msg.locale) engine.setLocale(msg.locale);
       emitSnapshot();
       break;
     case 'updateConfig':
@@ -59,6 +62,10 @@ self.onmessage = (e: MessageEvent<EspressoWorkerCommand>) => {
       break;
     case 'setQuality':
       quality = msg.quality;
+      break;
+    case 'setLocale':
+      engine?.setLocale(msg.locale);
+      emitSnapshot();
       break;
   }
 };

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Eye, EyeOff, Gauge } from 'lucide-react';
 import type { EspressoProfilePreset, EspressoSnapshot } from '../../core/espresso-engine/espressoEngine';
 import type { QualityLevel } from '../../core/types';
+import { useI18n } from '../../i18n/locale';
 import { EspressoCanvasRenderer } from '../../rendering/canvas/EspressoCanvasRenderer';
 
 interface EspressoCanvasProps {
@@ -114,7 +115,16 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
     onPressureChange(0);
   };
 
+  const { L } = useI18n();
   const badge = PHASE_BADGE[snapshot.phase];
+  const badgeText =
+    snapshot.phase === 'idle'
+      ? L('待机 · 向下拉动压杆或拖动压力条', 'Ready · Pull lever or use pressure bar')
+      : snapshot.phase === 'preinfusion'
+        ? L('低压预浸泡 Pre-Infusion', 'Pre-Infusion')
+        : snapshot.phase === 'extracting'
+          ? L('高压萃取中 Extracting', 'Extracting')
+          : L('浓缩萃取完成 Completed', 'Shot Completed');
 
   return (
     <div
@@ -138,10 +148,10 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border backdrop-blur-md ${badge.style}`}
             >
               <Gauge className="w-3 h-3" />
-              {badge.text}
+              {badgeText}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-mono bg-espresso-950/80 text-amber-200 border border-amber-500/30 backdrop-blur-md">
-              {preset.name.split(' ')[0]} · 浸润 {snapshot.puckSaturationPct}%
+              {preset.name.split(' ')[0]} · {L('浸润', 'Wet')} {snapshot.puckSaturationPct}%
             </span>
           </div>
 
@@ -154,14 +164,17 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
           {snapshot.channelingPct > 22 && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-red-950/90 text-red-200 border border-red-500/40 backdrop-blur-md w-fit">
               <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
-              通道效应偏高 ({snapshot.channelingPct}%) · 尝试平稳降压
+              {L(
+                `通道效应偏高 (${snapshot.channelingPct}%) · 尝试平稳降压`,
+                `Channeling (${snapshot.channelingPct}%) · Ease pressure smoothly`
+              )}
             </span>
           )}
 
           {snapshot.isChoking && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-orange-950/90 text-orange-200 border border-orange-500/40 backdrop-blur-md w-fit">
               <AlertTriangle className="w-3.5 h-3.5 text-orange-400" />
-              研磨过细接近堵粉，重置后请调粗研磨
+              {L('研磨过细接近堵粉，重置后请调粗研磨', 'Choking! Reset and grind coarser')}
             </span>
           )}
         </div>
@@ -175,29 +188,29 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
               ? 'bg-emerald-900/80 text-emerald-200 border-emerald-400/50'
               : 'bg-espresso-900/75 text-crema-300 border-crema-500/20 hover:bg-espresso-800'
           }`}
-          title="切换 58mm 粉饼实时透视"
+          title={L('切换 58mm 粉饼实时透视', 'Toggle live 58mm puck X-ray')}
         >
           {showPuckXray ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">粉饼透视</span>
+          <span className="hidden sm:inline">{L('粉饼透视', 'Puck X-Ray')}</span>
         </button>
       </div>
 
       {/* Desktop Left Floating Telemetry */}
       <div className="pointer-events-none absolute left-3 bottom-14 hidden sm:flex flex-col gap-1.5 text-[11px] font-mono">
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">压力 / 流速</div>
+          <div className="text-crema-400/80">{L('压力 / 流速', 'Pressure / Flow')}</div>
           <div className="text-amber-300 font-semibold tabular-nums">
             {snapshot.actualPressureBar.toFixed(1)} Bar · {snapshot.flowRateGs.toFixed(2)} g/s
           </div>
         </div>
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">意式 TDS / EY</div>
+          <div className="text-crema-400/80">{L('意式 TDS / EY', 'Espresso TDS / EY')}</div>
           <div className="text-emerald-300 font-semibold tabular-nums">
             {snapshot.tdsPct.toFixed(2)}% / {snapshot.extractionYieldPct.toFixed(1)}%
           </div>
         </div>
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">油脂 Crema / 通道</div>
+          <div className="text-crema-400/80">{L('油脂 Crema / 通道', 'Crema / Channeling')}</div>
           <div className="text-sky-300 font-semibold tabular-nums">
             {snapshot.cremaMm.toFixed(1)} mm · {snapshot.channelingPct}%
           </div>
@@ -208,7 +221,7 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
       {snapshot.phase === 'idle' && (
         <div className="pointer-events-none absolute bottom-1.5 inset-x-2 flex flex-wrap items-center justify-center gap-1.5">
           <div className="px-2.5 py-0.5 rounded-full bg-espresso-900/85 border border-crema-500/25 text-[10px] sm:text-[11px] text-crema-200 shadow text-center">
-            下拉压杆或用下方 2.5 / 9 Bar 快捷档控压
+            {L('下拉压杆或用下方 2.5 / 9 Bar 快捷档控压', 'Pull lever or tap 2.5 / 9 Bar presets below')}
           </div>
           {onOpenGuide && (
             <button
@@ -217,7 +230,7 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
               className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-[10px] sm:text-[11px] font-medium text-amber-200 backdrop-blur-md shadow transition"
             >
               <BookOpen className="w-3 h-3" />
-              <span>意式操作说明</span>
+              <span>{L('意式操作说明', 'Espresso Guide')}</span>
             </button>
           )}
         </div>

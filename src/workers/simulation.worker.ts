@@ -1,13 +1,15 @@
 import { BrewingEngine } from '../core/brewing-engine/brewingEngine';
 import type { BrewConfig, PourInput, QualityLevel } from '../core/types';
+import type { Locale } from '../i18n/locale';
 
 export type WorkerCommand =
-  | { type: 'init'; config: BrewConfig; quality: QualityLevel }
+  | { type: 'init'; config: BrewConfig; quality: QualityLevel; locale?: Locale }
   | { type: 'updateConfig'; partial: Partial<BrewConfig> }
   | { type: 'setPourInput'; input: Partial<PourInput> }
   | { type: 'finishNow' }
   | { type: 'reset'; config?: BrewConfig }
-  | { type: 'setQuality'; quality: QualityLevel };
+  | { type: 'setQuality'; quality: QualityLevel }
+  | { type: 'setLocale'; locale: Locale };
 
 let engine: BrewingEngine | null = null;
 let quality: QualityLevel = 'high';
@@ -41,6 +43,7 @@ self.onmessage = (e: MessageEvent<WorkerCommand>) => {
     case 'init':
       quality = msg.quality;
       engine = new BrewingEngine(msg.config);
+      if (msg.locale) engine.setLocale(msg.locale);
       emitSnapshot();
       break;
     case 'updateConfig':
@@ -60,6 +63,10 @@ self.onmessage = (e: MessageEvent<WorkerCommand>) => {
       break;
     case 'setQuality':
       quality = msg.quality;
+      break;
+    case 'setLocale':
+      engine?.setLocale(msg.locale);
+      emitSnapshot();
       break;
   }
 };

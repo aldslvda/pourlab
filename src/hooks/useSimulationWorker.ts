@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BrewConfig, PourInput, QualityLevel, SimulationSnapshot } from '../core/types';
+import type { Locale } from '../i18n/locale';
 import type { WorkerCommand } from '../workers/simulation.worker';
 
-export function useSimulationWorker(initialConfig: BrewConfig, initialQuality: QualityLevel) {
+export function useSimulationWorker(
+  initialConfig: BrewConfig,
+  initialQuality: QualityLevel,
+  locale: Locale
+) {
   const workerRef = useRef<Worker | null>(null);
   const [snapshot, setSnapshot] = useState<SimulationSnapshot | null>(null);
 
@@ -22,6 +27,7 @@ export function useSimulationWorker(initialConfig: BrewConfig, initialQuality: Q
       type: 'init',
       config: initialConfig,
       quality: initialQuality,
+      locale,
     };
     worker.postMessage(initCmd);
 
@@ -31,6 +37,10 @@ export function useSimulationWorker(initialConfig: BrewConfig, initialQuality: Q
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    workerRef.current?.postMessage({ type: 'setLocale', locale } satisfies WorkerCommand);
+  }, [locale]);
 
   const post = useCallback((cmd: WorkerCommand) => {
     workerRef.current?.postMessage(cmd);

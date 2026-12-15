@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { PuckCell } from '../../core/espresso-engine/espressoEngine';
+import { useI18n } from '../../i18n/locale';
 
 type PuckMetric = 'extraction' | 'channeling' | 'saturation';
 
@@ -43,6 +44,7 @@ export const PuckHeatmap: React.FC<PuckHeatmapProps> = ({
   channelingPct,
   puckIntegrityPct,
 }) => {
+  const { L } = useI18n();
   const [metric, setMetric] = useState<PuckMetric>('extraction');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -61,13 +63,13 @@ export const PuckHeatmap: React.FC<PuckHeatmapProps> = ({
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-crema-200">58mm 意式粉饼剖面热力图</div>
+        <div className="text-xs font-semibold text-crema-200">{L('58mm 意式粉饼剖面热力图', '58mm Puck Cross-Section')}</div>
         <div className="inline-flex rounded-lg bg-espresso-950 p-0.5 border border-crema-500/15 text-[11px]">
           {(
             [
-              ['extraction', '萃取度'],
-              ['channeling', '通道风险'],
-              ['saturation', '浸润度'],
+              ['extraction', L('萃取度', 'Extraction')],
+              ['channeling', L('通道风险', 'Channeling')],
+              ['saturation', L('浸润度', 'Saturation')],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -91,7 +93,7 @@ export const PuckHeatmap: React.FC<PuckHeatmapProps> = ({
       >
         {/* Top shower screen label */}
         <text x={cx} y={14} textAnchor="middle" fill="#a89078" fontSize={9.5}>
-          分水网入水层（中心 ←→ 粉碗壁）
+          {L('分水网入水层（中心 ←→ 粉碗壁）', 'Shower Screen (Center ←→ Basket Wall)')}
         </text>
         <rect x={cx - basketHalfW} y={24} width={basketHalfW * 2} height={7} rx={2} fill="#57534e" />
 
@@ -152,7 +154,7 @@ export const PuckHeatmap: React.FC<PuckHeatmapProps> = ({
           className="pointer-events-none"
         />
         <text x={cx} y={H - 12} textAnchor="middle" fill="#a89078" fontSize={9.5}>
-          无底手柄滤网出口（58mm Precision Basket）
+          {L('无底手柄滤网出口（58mm Precision Basket）', 'Bottomless Filter Screen (58mm Precision Basket)')}
         </text>
       </svg>
 
@@ -161,23 +163,32 @@ export const PuckHeatmap: React.FC<PuckHeatmapProps> = ({
         {selectedCell ? (
           <>
             <span className="text-crema-300">
-              第 <strong className="font-mono text-crema-100">{selectedCell.d + 1}</strong> 层 · 距中心第{' '}
-              <strong className="font-mono text-crema-100">{selectedCell.r + 1}</strong> 圈
+              {L('第', 'Layer')} <strong className="font-mono text-crema-100">{selectedCell.d + 1}</strong>{' '}
+              {L('层 · 距中心第', '· Ring')}{' '}
+              <strong className="font-mono text-crema-100">{selectedCell.r + 1}</strong> {L('圈', '')}
             </span>
             <span className="font-mono tabular-nums text-crema-200 flex items-center gap-2.5">
               <span>
-                萃取 <strong className="text-emerald-300">{(selectedCell.extraction * 100).toFixed(1)}%</strong>
+                {L('萃取', 'EY')}{' '}
+                <strong className="text-emerald-300">{(selectedCell.extraction * 100).toFixed(1)}%</strong>
               </span>
               <span>
-                通道 <strong className="text-orange-300">{Math.round(selectedCell.channeling * 100)}%</strong>
+                {L('通道', 'Chan')}{' '}
+                <strong className="text-orange-300">{Math.round(selectedCell.channeling * 100)}%</strong>
               </span>
               <span>
-                浸润 <strong className="text-sky-300">{Math.round(selectedCell.saturation * 100)}%</strong>
+                {L('浸润', 'Wet')}{' '}
+                <strong className="text-sky-300">{Math.round(selectedCell.saturation * 100)}%</strong>
               </span>
             </span>
           </>
         ) : (
-          <span className="text-crema-400">👆 悬停或点击任意粉饼单元，查看该处局部萃取率、通道强度与浸润度</span>
+          <span className="text-crema-400">
+            {L(
+              '👆 悬停或点击任意粉饼单元，查看该处局部萃取率、通道强度与浸润度',
+              '👆 Hover or tap any puck cell to inspect local extraction, channeling, and saturation'
+            )}
+          </span>
         )}
       </div>
 
@@ -186,38 +197,38 @@ export const PuckHeatmap: React.FC<PuckHeatmapProps> = ({
         {metric === 'extraction' ? (
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-crema-300">
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#0284c7] inline-block" /> 欠萃 &lt;16%
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#0284c7] inline-block" /> {L('欠萃', 'Under')} &lt;16%
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#14b8a6] inline-block" /> 略欠 16-18%
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#14b8a6] inline-block" /> {L('略欠', 'Low')} 16-18%
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#10b981] inline-block" /> 理想 18-22%
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#10b981] inline-block" /> {L('理想', 'Ideal')} 18-22%
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#f59e0b] inline-block" /> 偏高 22-24.5%
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#f59e0b] inline-block" /> {L('偏高', 'High')} 22-24.5%
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#ef4444] inline-block" /> 过萃 &gt;24.5%
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#ef4444] inline-block" /> {L('过萃', 'Over')} &gt;24.5%
             </span>
           </div>
         ) : metric === 'channeling' ? (
           <div className="flex flex-wrap items-center gap-2.5 text-crema-300">
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#10b981] inline-block" /> 致密均匀
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#10b981] inline-block" /> {L('致密均匀', 'Uniform')}
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#eab308] inline-block" /> 轻微偏流
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#eab308] inline-block" /> {L('轻微偏流', 'Mild Bias')}
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-[#ef4444] inline-block" /> 严重通道裂纹
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#ef4444] inline-block" /> {L('严重通道裂纹', 'Channeling')}
             </span>
           </div>
         ) : (
-          <div className="text-crema-300">深褐 = 干粉 ｜ 亮蓝 = 完全饱和浸润</div>
+          <div className="text-crema-300">{L('深褐 = 干粉 ｜ 亮蓝 = 完全饱和浸润', 'Brown = Dry | Blue = Saturated')}</div>
         )}
         <div className="font-mono text-amber-300 shrink-0">
-          通道 {channelingPct}% · 结构 {puckIntegrityPct}%
+          {L('通道', 'Chan')} {channelingPct}% · {L('结构', 'Integrity')} {puckIntegrityPct}%
         </div>
       </div>
     </div>

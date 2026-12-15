@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../../i18n/locale';
 
 interface PointData {
   label: string;
@@ -12,12 +13,8 @@ interface ScaBrewingChartProps {
   secondary?: PointData | null;
 }
 
-/**
- * Interactive SVG SCA Brewing Control Chart
- * X-axis: Extraction Yield (14% - 26%), Ideal 18% - 22%
- * Y-axis: Strength / TDS (0.8% - 1.8%), Ideal 1.15% - 1.45%
- */
 export const ScaBrewingChart: React.FC<ScaBrewingChartProps> = ({ primary, secondary }) => {
+  const { L } = useI18n();
   const W = 380;
   const H = 260;
   const padL = 44;
@@ -102,26 +99,26 @@ export const ScaBrewingChart: React.FC<ScaBrewingChartProps> = ({ primary, secon
           fontSize={10}
           fontWeight={600}
         >
-          SCA 黄金杯区
+          {L('SCA 黄金杯区', 'SCA Golden Cup')}
         </text>
 
         {/* Zone hints */}
         <text x={padL + 8} y={padT + 14} fill="#8c735b" fontSize={9}>
-          浓 · 欠萃
+          {L('浓 · 欠萃', 'Strong · Under')}
         </text>
         <text x={padL + plotW - 8} y={padT + 14} textAnchor="end" fill="#8c735b" fontSize={9}>
-          浓 · 过萃
+          {L('浓 · 过萃', 'Strong · Over')}
         </text>
         <text x={padL + 8} y={padT + plotH - 8} fill="#8c735b" fontSize={9}>
-          淡 · 欠萃
+          {L('淡 · 欠萃', 'Weak · Under')}
         </text>
         <text x={padL + plotW - 8} y={padT + plotH - 8} textAnchor="end" fill="#8c735b" fontSize={9}>
-          淡 · 过萃
+          {L('淡 · 过萃', 'Weak · Over')}
         </text>
 
         {/* Axis labels */}
         <text x={padL + plotW / 2} y={H - 2} textAnchor="middle" fill="#d4b48c" fontSize={10}>
-          萃取率 Extraction Yield (EY%)
+          {L('萃取率 Extraction Yield (EY%)', 'Extraction Yield (EY %)')}
         </text>
         <text
           x={11}
@@ -131,7 +128,7 @@ export const ScaBrewingChart: React.FC<ScaBrewingChartProps> = ({ primary, secon
           fontSize={10}
           transform={`rotate(-90 11 ${padT + plotH / 2})`}
         >
-          浓度 TDS (%)
+          {L('浓度 TDS (%)', 'Strength TDS (%)')}
         </text>
 
         {/* Secondary A/B comparison dot */}

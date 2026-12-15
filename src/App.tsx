@@ -1,6 +1,8 @@
 import { useMoka } from './hooks/useMoka';
 import { MokaView } from './components/moka/MokaView';
 import { MokaLab } from './components/moka/MokaLab';
+import { useI18n } from './i18n/locale';
+import { getBeanDisplay, localizeRecipe } from './i18n/dataLocale';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   getEspressoPresetById,
@@ -51,11 +53,12 @@ const DEFAULT_ESPRESSO_CONFIG: EspressoConfig = {
 };
 
 export const App: React.FC = () => {
+  const { locale, L } = useI18n();
   const [mode, setMode] = useState<AppMode>('brewing');
   const [labTab, setLabTab] = useState<LabEquipmentTab>('v60');
   const [quality, setQualityState] = useState<QualityLevel>('high');
 
-  const moka = useMoka();
+  const moka = useMoka(locale);
 
   // V60 state
   const [config, setConfig] = useState<BrewConfig>(DEFAULT_CONFIG);
@@ -94,7 +97,7 @@ export const App: React.FC = () => {
   const prevEspressoPhaseRef = useRef<string>('idle');
 
   const { snapshot, updateConfig, setPourInput, finishNow, reset, setQuality } =
-    useSimulationWorker(DEFAULT_CONFIG, quality);
+    useSimulationWorker(DEFAULT_CONFIG, quality, locale);
 
   const {
     snapshot: espressoSnapshot,
@@ -103,7 +106,7 @@ export const App: React.FC = () => {
     finishNow: finishEspressoNow,
     reset: resetEspresso,
     setQuality: setEspressoQuality,
-  } = useEspressoWorker(DEFAULT_ESPRESSO_CONFIG, quality);
+  } = useEspressoWorker(DEFAULT_ESPRESSO_CONFIG, quality, locale);
 
   // Load saved records from IndexedDB for both V60 and Espresso
   useEffect(() => {
@@ -318,14 +321,14 @@ export const App: React.FC = () => {
   if (!snapshot) {
     return (
       <div className="min-h-screen bg-espresso-950 flex items-center justify-center text-crema-300 text-sm">
-        正在初始化物理萃取引擎…
+        {L('正在初始化物理萃取引擎…', 'Initializing extraction physics engine…')}
       </div>
     );
   }
 
-  const recipe = getRecipeById(config.recipeId);
-  const bean = getBeanById(config.beanId);
-  const espressoBean = getBeanById(espressoConfig.beanId);
+  const recipe = localizeRecipe(getRecipeById(config.recipeId), locale);
+  const bean = getBeanDisplay(getBeanById(config.beanId), locale);
+  const espressoBean = getBeanDisplay(getBeanById(espressoConfig.beanId), locale);
 
   return (
     <div className="min-h-screen bg-espresso-950 text-crema-100 flex flex-col">

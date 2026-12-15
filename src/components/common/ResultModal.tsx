@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award, FlaskConical, RotateCcw, Save, X } from 'lucide-react';
 import type { SimulationSnapshot } from '../../core/types';
+import { useI18n } from '../../i18n/locale';
 
 interface ResultModalProps {
   snapshot: SimulationSnapshot;
@@ -29,6 +30,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
   onBrewAgain,
   onClose,
 }) => {
+  const { L } = useI18n();
   const { score, flavor } = snapshot;
 
   return (
@@ -38,7 +40,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
           type="button"
           onClick={onClose}
           className="absolute top-3.5 right-3.5 p-1.5 rounded-full text-crema-400 hover:bg-espresso-800 hover:text-crema-100"
-          aria-label="关闭"
+          aria-label={L('关闭', 'Close')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -50,12 +52,15 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${GRADE_STYLE[score.grade]} flex flex-col items-center justify-center shadow-lg shrink-0`}
             >
               <span className="text-2xl font-black leading-none">{score.grade}</span>
-              <span className="text-[11px] font-mono font-bold mt-0.5">{score.overallScore}分</span>
+              <span className="text-[11px] font-mono font-bold mt-0.5">
+                {score.overallScore}
+                {L('分', 'pt')}
+              </span>
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs text-amber-300 font-medium">
                 <Award className="w-3.5 h-3.5" />
-                <span>冲煮杯测报告</span>
+                <span>{L('冲煮杯测报告', 'V60 Cupping Report')}</span>
               </div>
               <h2 className="text-base font-bold text-crema-100 truncate">{beanName}</h2>
               <p className="text-xs text-crema-400">{score.scaZoneLabel}</p>
@@ -65,7 +70,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
           {/* Core KPIs */}
           <div className="grid grid-cols-4 gap-2 text-center">
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
-              <div className="text-[10px] text-crema-400">萃取率</div>
+              <div className="text-[10px] text-crema-400">{L('萃取率', 'EY')}</div>
               <div className="text-sm font-mono font-bold text-amber-300">{snapshot.extractionYieldPct}%</div>
             </div>
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
@@ -73,11 +78,11 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               <div className="text-sm font-mono font-bold text-emerald-300">{snapshot.tdsPct}%</div>
             </div>
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
-              <div className="text-[10px] text-crema-400">均匀度</div>
+              <div className="text-[10px] text-crema-400">{L('均匀度', 'Uniformity')}</div>
               <div className="text-sm font-mono font-bold text-sky-300">{score.uniformityPct}%</div>
             </div>
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
-              <div className="text-[10px] text-crema-400">时长</div>
+              <div className="text-[10px] text-crema-400">{L('时长', 'Time')}</div>
               <div className="text-sm font-mono font-bold text-crema-100">{Math.round(snapshot.timeSec)}s</div>
             </div>
           </div>
@@ -118,7 +123,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               className="py-2.5 px-3 rounded-xl text-xs font-semibold bg-espresso-800 hover:bg-espresso-700 disabled:opacity-60 text-crema-100 border border-crema-500/20 flex items-center justify-center gap-1.5 transition"
             >
               <Save className="w-3.5 h-3.5 text-amber-400" />
-              {saved ? '已保存到实验室' : '保存到实验室'}
+              {saved ? L('已保存到实验室', 'Saved to Lab') : L('保存到实验室', 'Save to Lab')}
             </button>
             <button
               type="button"
@@ -126,7 +131,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               className="py-2.5 px-3 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-espresso-950 flex items-center justify-center gap-1.5 transition"
             >
               <FlaskConical className="w-3.5 h-3.5" />
-              实验室深度分析
+              {L('实验室深度分析', 'Analyze in Lab')}
             </button>
           </div>
           <button
@@ -135,7 +140,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             className="w-full py-2 rounded-xl text-xs text-crema-400 hover:text-crema-100 flex items-center justify-center gap-1 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            再来一杯
+            {L('再来一杯', 'Brew Again')}
           </button>
         </div>
       </div>

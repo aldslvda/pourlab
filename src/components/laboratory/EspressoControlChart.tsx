@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../../i18n/locale';
 
 interface PointData {
   label: string;
@@ -12,12 +13,8 @@ interface EspressoControlChartProps {
   secondary?: PointData | null;
 }
 
-/**
- * Interactive SVG Espresso Brewing Control Chart
- * X-axis: Extraction Yield (14% - 26%), Ideal 18% - 22%
- * Y-axis: Espresso TDS (5% - 15%), Ideal 8.0% - 11.5%
- */
 export const EspressoControlChart: React.FC<EspressoControlChartProps> = ({ primary, secondary }) => {
+  const { L } = useI18n();
   const W = 380;
   const H = 260;
   const padL = 44;
@@ -100,24 +97,24 @@ export const EspressoControlChart: React.FC<EspressoControlChartProps> = ({ prim
           fontSize={10}
           fontWeight={600}
         >
-          黄金浓缩区
+          {L('黄金浓缩区', 'Golden Espresso')}
         </text>
 
         <text x={padL + 8} y={padT + 14} fill="#8c735b" fontSize={9}>
-          Ristretto · 欠萃
+          {L('Ristretto · 欠萃', 'Ristretto · Under')}
         </text>
         <text x={padL + plotW - 8} y={padT + 14} textAnchor="end" fill="#8c735b" fontSize={9}>
-          极浓 · 过萃
+          {L('极浓 · 过萃', 'Intense · Over')}
         </text>
         <text x={padL + 8} y={padT + plotH - 8} fill="#8c735b" fontSize={9}>
-          Lungo · 欠萃
+          {L('Lungo · 欠萃', 'Lungo · Under')}
         </text>
         <text x={padL + plotW - 8} y={padT + plotH - 8} textAnchor="end" fill="#8c735b" fontSize={9}>
-          稀薄 · 过萃
+          {L('稀薄 · 过萃', 'Thin · Over')}
         </text>
 
         <text x={padL + plotW / 2} y={H - 2} textAnchor="middle" fill="#d4b48c" fontSize={10}>
-          萃取率 Extraction Yield (EY%)
+          {L('萃取率 Extraction Yield (EY%)', 'Extraction Yield (EY %)')}
         </text>
         <text
           x={11}
@@ -127,7 +124,7 @@ export const EspressoControlChart: React.FC<EspressoControlChartProps> = ({ prim
           fontSize={10}
           transform={`rotate(-90 11 ${padT + plotH / 2})`}
         >
-          意式浓度 TDS (%)
+          {L('意式浓度 TDS (%)', 'Espresso TDS (%)')}
         </text>
 
         {secondary && secondary.ey > 0.5 && (
