@@ -15,6 +15,7 @@ import { EspressoResultModal } from './EspressoResultModal';
 
 interface EspressoViewProps {
   quality: QualityLevel;
+  onOpenGuide?: () => void;
 }
 
 const DEFAULT_ESPRESSO_CONFIG: EspressoConfig = {
@@ -34,7 +35,7 @@ function espressoGrindHint(microns: number): string {
   return '过粗 (极速喷流)';
 }
 
-export const EspressoView: React.FC<EspressoViewProps> = ({ quality }) => {
+export const EspressoView: React.FC<EspressoViewProps> = ({ quality, onOpenGuide }) => {
   const [config, setConfig] = useState<EspressoConfig>(DEFAULT_ESPRESSO_CONFIG);
   const [sliderBar, setSliderBar] = useState<number>(0);
   const [paramsExpanded, setParamsExpanded] = useState<boolean>(true);
@@ -117,6 +118,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({ quality }) => {
             quality={quality}
             targetYieldG={config.targetYieldG}
             onPressureChange={handlePressureSet}
+            onOpenGuide={onOpenGuide}
           />
         </div>
 

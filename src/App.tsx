@@ -219,7 +219,7 @@ export const App: React.FC = () => {
             </div>
           </div>
         ) : mode === 'espresso' ? (
-          <EspressoView quality={quality} />
+          <EspressoView quality={quality} onOpenGuide={() => setShowGuideModal(true)} />
         ) : (
           <LabView
             snapshot={snapshot}
@@ -231,7 +231,12 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {showGuideModal && <BeginnerGuideModal onClose={handleCloseGuide} />}
+      {showGuideModal && (
+        <BeginnerGuideModal
+          initialTab={mode === 'espresso' ? 'espresso' : 'v60'}
+          onClose={handleCloseGuide}
+        />
+      )}
 
       {showResultModal && (
         <ResultModal

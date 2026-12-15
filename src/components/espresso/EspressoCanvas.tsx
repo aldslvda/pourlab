@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Eye, EyeOff, Gauge } from 'lucide-react';
+import { AlertTriangle, BookOpen, Eye, EyeOff, Gauge } from 'lucide-react';
 import type { EspressoProfilePreset, EspressoSnapshot } from '../../core/espresso-engine/espressoEngine';
 import type { QualityLevel } from '../../core/types';
 import { EspressoCanvasRenderer } from '../../rendering/canvas/EspressoCanvasRenderer';
@@ -10,6 +10,7 @@ interface EspressoCanvasProps {
   quality: QualityLevel;
   targetYieldG: number;
   onPressureChange: (bar: number) => void;
+  onOpenGuide?: () => void;
 }
 
 const PHASE_BADGE: Record<EspressoSnapshot['phase'], { text: string; style: string }> = {
@@ -25,6 +26,7 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
   quality,
   targetYieldG,
   onPressureChange,
+  onOpenGuide,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -202,12 +204,22 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
         </div>
       </div>
 
-      {/* Idle hint cleanly below the digital scale */}
+      {/* Idle hint cleanly below the digital scale + one-tap Espresso guide */}
       {snapshot.phase === 'idle' && (
-        <div className="pointer-events-none absolute bottom-2 inset-x-2 flex justify-center">
-          <div className="px-2.5 py-0.5 rounded-full bg-espresso-900/85 border border-amber-500/30 text-[10px] sm:text-[11px] text-crema-200 shadow text-center">
-            下拉画布压杆控压（松手泄压），或用下方推杆 / 2.5 / 9 Bar 快捷档
+        <div className="pointer-events-none absolute bottom-1.5 inset-x-2 flex flex-wrap items-center justify-center gap-1.5">
+          <div className="px-2.5 py-0.5 rounded-full bg-espresso-900/85 border border-crema-500/25 text-[10px] sm:text-[11px] text-crema-200 shadow text-center">
+            下拉压杆或用下方 2.5 / 9 Bar 快捷档控压
           </div>
+          {onOpenGuide && (
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-[10px] sm:text-[11px] font-medium text-amber-200 backdrop-blur-md shadow transition"
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>意式操作说明</span>
+            </button>
+          )}
         </div>
       )}
     </div>
