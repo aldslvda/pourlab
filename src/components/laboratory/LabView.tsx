@@ -1,28 +1,47 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, Flame, GitCompare, Sparkles, Activity, Trash2, Save } from 'lucide-react';
+import { BarChart3, Coffee, Flame, GitCompare, Sparkles, Activity, Trash2, Save } from 'lucide-react';
+import type { EspressoConfig, EspressoSnapshot } from '../../core/espresso-engine/espressoEngine';
 import type { BrewConfig, SavedBrewRecord, SimulationSnapshot } from '../../core/types';
 import { getBeanById } from '../../data/beans/beans';
+import type { SavedEspressoRecord } from '../../storage/espressoDb';
 import { ScaBrewingChart } from './ScaBrewingChart';
 import { FlowCurvesChart } from './FlowCurvesChart';
 import { CoffeeBedHeatmap } from './CoffeeBedHeatmap';
 import { FlavorRadarChart } from './FlavorRadarChart';
+import { EspressoLabSection } from './EspressoLabSection';
+
+export type LabEquipmentTab = 'v60' | 'espresso';
 
 interface LabViewProps {
+  labTab: LabEquipmentTab;
+  onLabTabChange: (t: LabEquipmentTab) => void;
   snapshot: SimulationSnapshot;
   config: BrewConfig;
   savedRecords: SavedBrewRecord[];
   onSaveCurrent: () => void;
   onDeleteRecord: (id: string) => void;
+  espressoSnapshot: EspressoSnapshot | null;
+  espressoConfig: EspressoConfig;
+  savedEspressoShots: SavedEspressoRecord[];
+  onSaveCurrentEspresso: () => void;
+  onDeleteEspressoShot: (id: string) => void;
 }
 
 type MobileTab = 'overview' | 'curves' | 'bed' | 'flavor' | 'compare';
 
 export const LabView: React.FC<LabViewProps> = ({
+  labTab,
+  onLabTabChange,
   snapshot,
   config,
   savedRecords,
   onSaveCurrent,
   onDeleteRecord,
+  espressoSnapshot,
+  espressoConfig,
+  savedEspressoShots,
+  onSaveCurrentEspresso,
+  onDeleteEspressoShot,
 }) => {
   const [mobileTab, setMobileTab] = useState<MobileTab>('overview');
   const [compareAId, setCompareAId] = useState<string>('current');
@@ -358,44 +377,92 @@ export const LabView: React.FC<LabViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Mobile Tab Switcher (hidden on lg desktop where multi-panel dashboard is shown) */}
-      <div className="flex lg:hidden items-center gap-1 overflow-x-auto pb-1">
-        {tabs.map((t) => (
+      {/* Top Equipment Switcher inside Lab */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-espresso-900/75 border border-crema-500/15 p-2">
+        <div className="inline-flex items-center gap-1 rounded-xl bg-espresso-950 p-1 border border-crema-500/15">
           <button
-            key={t.id}
             type="button"
-            onClick={() => setMobileTab(t.id)}
-            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition ${
-              mobileTab === t.id
-                ? 'bg-amber-600/25 border-amber-500/50 text-amber-200'
-                : 'bg-espresso-900/70 border-crema-500/15 text-crema-400'
+            onClick={() => onLabTabChange('v60')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              labTab === 'v60'
+                ? 'bg-amber-500 text-espresso-950 shadow'
+                : 'text-crema-300 hover:text-crema-100'
             }`}
           >
-            {t.icon}
-            {t.label}
+            <Coffee className="w-3.5 h-3.5" />
+            V60 手冲实验
           </button>
-        ))}
-      </div>
-
-      {/* Mobile Single-Tab Content */}
-      <div className="lg:hidden">
-        {mobileTab === 'overview' && overviewCard}
-        {mobileTab === 'curves' && curvesCard}
-        {mobileTab === 'bed' && bedCard}
-        {mobileTab === 'flavor' && flavorCard}
-        {mobileTab === 'compare' && compareCard}
-      </div>
-
-      {/* Desktop Multi-Panel Dashboard */}
-      <div className="hidden lg:block space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          {overviewCard}
-          {flavorCard}
-          {curvesCard}
-          {bedCard}
+          <button
+            type="button"
+            onClick={() => onLabTabChange('espresso')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              labTab === 'espresso'
+                ? 'bg-amber-500 text-espresso-950 shadow'
+                : 'text-crema-300 hover:text-crema-100'
+            }`}
+          >
+            <Flame className="w-3.5 h-3.5" />
+            手压浓缩实验
+          </button>
         </div>
-        {compareCard}
+
+        <span className="text-[11px] text-crema-400 px-2 hidden sm:inline">
+          {labTab === 'v60'
+            ? 'SCA 手冲控制图 · 流速与温度曲线 · 6×8 锥形粉床 · A/B 对比'
+            : '意式控制图 · 压力/流速双曲线 · 58mm 粉饼剖面 · A/B 对比'}
+        </span>
       </div>
+
+      {labTab === 'espresso' && espressoSnapshot ? (
+        <EspressoLabSection
+          snapshot={espressoSnapshot}
+          config={espressoConfig}
+          savedShots={savedEspressoShots}
+          onSaveCurrent={onSaveCurrentEspresso}
+          onDeleteShot={onDeleteEspressoShot}
+        />
+      ) : (
+        <>
+          {/* Mobile Tab Switcher (hidden on lg desktop where multi-panel dashboard is shown) */}
+          <div className="flex lg:hidden items-center gap-1 overflow-x-auto pb-1">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setMobileTab(t.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition ${
+                  mobileTab === t.id
+                    ? 'bg-amber-600/25 border-amber-500/50 text-amber-200'
+                    : 'bg-espresso-900/70 border-crema-500/15 text-crema-400'
+                }`}
+              >
+                {t.icon}
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Mobile Single-Tab Content */}
+          <div className="lg:hidden">
+            {mobileTab === 'overview' && overviewCard}
+            {mobileTab === 'curves' && curvesCard}
+            {mobileTab === 'bed' && bedCard}
+            {mobileTab === 'flavor' && flavorCard}
+            {mobileTab === 'compare' && compareCard}
+          </div>
+
+          {/* Desktop Multi-Panel Dashboard */}
+          <div className="hidden lg:block space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              {overviewCard}
+              {flavorCard}
+              {curvesCard}
+              {bedCard}
+            </div>
+            {compareCard}
+          </div>
+        </>
+      )}
     </div>
   );
 };

@@ -1,16 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  getEspressoPresetById,
+  type EspressoConfig,
+} from './core/espresso-engine/espressoEngine';
 import type { BrewConfig, QualityLevel, SavedBrewRecord } from './core/types';
 import { getBeanById } from './data/beans/beans';
 import { getRecipeById } from './data/recipes/recipes';
 import { useSimulationWorker } from './hooks/useSimulationWorker';
+import { useEspressoWorker } from './hooks/useEspressoWorker';
 import { BrewAudioEngine } from './rendering/audio/brewAudio';
 import { deleteBrewRecord, loadAllBrews, saveBrewRecord } from './storage/db';
+import {
+  deleteEspressoShot,
+  loadAllEspressoShots,
+  saveEspressoShot,
+  type SavedEspressoRecord,
+} from './storage/espressoDb';
 import { Header, type AppMode } from './components/common/Header';
 import { PourCanvas } from './components/brewing/PourCanvas';
 import { BrewControls } from './components/brewing/BrewControls';
 import { PhaseGuide } from './components/brewing/PhaseGuide';
-import { LabView } from './components/laboratory/LabView';
+import { LabView, type LabEquipmentTab } from './components/laboratory/LabView';
 import { EspressoView } from './components/espresso/EspressoView';
+import { EspressoResultModal } from './components/espresso/EspressoResultModal';
 import { ResultModal } from './components/common/ResultModal';
 import { BeginnerGuideModal } from './components/common/BeginnerGuideModal';
 
@@ -25,15 +37,36 @@ const DEFAULT_CONFIG: BrewConfig = {
   grindMicrons: 650,
 };
 
+const DEFAULT_ESPRESSO_CONFIG: EspressoConfig = {
+  beanId: 'modern-espresso-blend',
+  presetId: 'lever-decline',
+  doseG: 18,
+  targetYieldG: 36,
+  grindMicrons: 230,
+  waterTempC: 93,
+  tamp: 'standard',
+};
+
 export const App: React.FC = () => {
   const [mode, setMode] = useState<AppMode>('brewing');
+  const [labTab, setLabTab] = useState<LabEquipmentTab>('v60');
   const [quality, setQualityState] = useState<QualityLevel>('high');
+
+  // V60 state
   const [config, setConfig] = useState<BrewConfig>(DEFAULT_CONFIG);
   const [flowRateGs, setFlowRateGs] = useState<number>(5.5);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
   const [savedRecords, setSavedRecords] = useState<SavedBrewRecord[]>([]);
   const [showResultModal, setShowResultModal] = useState<boolean>(false);
   const [savedCurrentRun, setSavedCurrentRun] = useState<boolean>(false);
+
+  // Espresso state (lifted here so live shot persists across tabs & feeds LabView!)
+  const [espressoConfig, setEspressoConfig] = useState<EspressoConfig>(DEFAULT_ESPRESSO_CONFIG);
+  const [espressoSliderBar, setEspressoSliderBar] = useState<number>(0);
+  const [savedEspressoShots, setSavedEspressoShots] = useState<SavedEspressoRecord[]>([]);
+  const [showEspressoResult, setShowEspressoResult] = useState<boolean>(false);
+  const [savedCurrentEspresso, setSavedCurrentEspresso] = useState<boolean>(false);
+
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
   const [showGuideModal, setShowGuideModal] = useState<boolean>(() => {
     try {
       return !localStorage.getItem(GUIDE_SEEN_KEY);
@@ -53,29 +86,61 @@ export const App: React.FC = () => {
 
   const audioRef = useRef<BrewAudioEngine>(new BrewAudioEngine());
   const prevPhaseRef = useRef<string>('idle');
+  const prevEspressoPhaseRef = useRef<string>('idle');
 
   const { snapshot, updateConfig, setPourInput, finishNow, reset, setQuality } =
     useSimulationWorker(DEFAULT_CONFIG, quality);
 
-  // Load saved records from IndexedDB
+  const {
+    snapshot: espressoSnapshot,
+    updateConfig: updateEspressoConfig,
+    setPressure: setEspressoPressure,
+    finishNow: finishEspressoNow,
+    reset: resetEspresso,
+    setQuality: setEspressoQuality,
+  } = useEspressoWorker(DEFAULT_ESPRESSO_CONFIG, quality);
+
+  // Load saved records from IndexedDB for both V60 and Espresso
   useEffect(() => {
     loadAllBrews().then(setSavedRecords);
+    loadAllEspressoShots().then(setSavedEspressoShots);
   }, []);
 
-  // Update Web Audio soundscape based on live snapshot
+  // V60 audio & completion modal
   useEffect(() => {
     if (!snapshot) return;
-    audioRef.current.update(snapshot.isPouring, snapshot.pourRateGs, snapshot.drawdownRateGs, 0.05);
-
+    if (mode === 'brewing') {
+      audioRef.current.update(snapshot.isPouring, snapshot.pourRateGs, snapshot.drawdownRateGs, 0.05);
+    }
     if (prevPhaseRef.current !== 'completed' && snapshot.phase === 'completed') {
       setShowResultModal(true);
     }
     prevPhaseRef.current = snapshot.phase;
-  }, [snapshot]);
+  }, [snapshot, mode]);
+
+  // Espresso completion modal
+  useEffect(() => {
+    if (!espressoSnapshot) return;
+    if (prevEspressoPhaseRef.current !== 'completed' && espressoSnapshot.phase === 'completed') {
+      setEspressoSliderBar(0);
+      setShowEspressoResult(true);
+    }
+    prevEspressoPhaseRef.current = espressoSnapshot.phase;
+  }, [espressoSnapshot]);
+
+  const handleModeChange = (next: AppMode) => {
+    // Remember which brewing mode the user came from when opening Lab
+    if (next === 'lab') {
+      if (mode === 'espresso') setLabTab('espresso');
+      else if (mode === 'brewing') setLabTab('v60');
+    }
+    setMode(next);
+  };
 
   const handleQualityChange = (q: QualityLevel) => {
     setQualityState(q);
     setQuality(q);
+    setEspressoQuality(q);
   };
 
   const handleToggleSound = () => {
@@ -84,6 +149,7 @@ export const App: React.FC = () => {
     audioRef.current.setEnabled(next);
   };
 
+  // --- V60 handlers ---
   const handleConfigChange = (partial: Partial<BrewConfig>) => {
     setConfig((prev) => {
       const next = { ...prev, ...partial };
@@ -94,14 +160,13 @@ export const App: React.FC = () => {
 
   const handleSelectRecipe = (recipeId: string) => {
     const recipe = getRecipeById(recipeId);
-    const partial: Partial<BrewConfig> = {
+    handleConfigChange({
       recipeId,
       doseG: recipe.doseG,
       targetWaterG: recipe.targetWaterG,
       waterTempC: recipe.waterTempC,
       grindMicrons: recipe.grindMicrons,
-    };
-    handleConfigChange(partial);
+    });
   };
 
   const handleReset = () => {
@@ -145,14 +210,12 @@ export const App: React.FC = () => {
 
     await saveBrewRecord(record);
     setSavedCurrentRun(true);
-    const all = await loadAllBrews();
-    setSavedRecords(all);
+    setSavedRecords(await loadAllBrews());
   };
 
   const handleDeleteRecord = async (id: string) => {
     await deleteBrewRecord(id);
-    const all = await loadAllBrews();
-    setSavedRecords(all);
+    setSavedRecords(await loadAllBrews());
   };
 
   const handleFlowRateWheel = (delta: number) => {
@@ -161,6 +224,82 @@ export const App: React.FC = () => {
       setPourInput({ flowRateGs: next });
       return next;
     });
+  };
+
+  // --- Espresso handlers ---
+  const handleEspressoPressure = (bar: number) => {
+    setEspressoSliderBar(bar);
+    setEspressoPressure(bar);
+  };
+
+  const handleEspressoConfigChange = (partial: Partial<EspressoConfig>) => {
+    setEspressoConfig((prev) => {
+      const next = { ...prev, ...partial };
+      updateEspressoConfig(partial);
+      return next;
+    });
+  };
+
+  const handleSelectEspressoPreset = (presetId: string) => {
+    const preset = getEspressoPresetById(presetId);
+    handleEspressoConfigChange({
+      presetId,
+      doseG: preset.doseG,
+      targetYieldG: preset.targetYieldG,
+      grindMicrons: preset.grindMicrons,
+      waterTempC: preset.waterTempC,
+      tamp: preset.tamp,
+    });
+  };
+
+  const handleResetEspresso = () => {
+    setShowEspressoResult(false);
+    setSavedCurrentEspresso(false);
+    setEspressoSliderBar(0);
+    resetEspresso(espressoConfig);
+  };
+
+  const handleSaveCurrentEspresso = async () => {
+    if (!espressoSnapshot || espressoSnapshot.yieldG < 5) return;
+    const bean = getBeanById(espressoConfig.beanId);
+    const preset = getEspressoPresetById(espressoConfig.presetId);
+    const now = new Date();
+    const timeTag = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+    const record: SavedEspressoRecord = {
+      id: `esp-${Date.now()}`,
+      createdAt: Date.now(),
+      label: `${bean.name.split('·')[1]?.trim() || bean.name} · ${espressoConfig.waterTempC}°C/${espressoConfig.grindMicrons}µm (${timeTag})`,
+      config: { ...espressoConfig },
+      beanName: bean.name,
+      presetName: preset.name,
+      timeSec: espressoSnapshot.timeSec,
+      yieldG: espressoSnapshot.yieldG,
+      tdsPct: espressoSnapshot.tdsPct,
+      extractionYieldPct: espressoSnapshot.extractionYieldPct,
+      overallScore: espressoSnapshot.score.overallScore,
+      grade: espressoSnapshot.score.grade,
+      styleLabel: espressoSnapshot.score.styleLabel,
+      cremaMm: espressoSnapshot.cremaMm,
+      channelingPct: espressoSnapshot.score.channelingPct,
+      pressureStabilityPct: espressoSnapshot.score.pressureStabilityPct,
+      preinfusionQualityPct: espressoSnapshot.score.preinfusionQualityPct,
+      peakPressureBar: espressoSnapshot.peakPressureBar,
+      flavor: espressoSnapshot.flavor,
+      history: espressoSnapshot.history,
+      finalCells: espressoSnapshot.cells,
+      gridRows: espressoSnapshot.gridRows,
+      gridCols: espressoSnapshot.gridCols,
+    };
+
+    await saveEspressoShot(record);
+    setSavedCurrentEspresso(true);
+    setSavedEspressoShots(await loadAllEspressoShots());
+  };
+
+  const handleDeleteEspressoShot = async (id: string) => {
+    await deleteEspressoShot(id);
+    setSavedEspressoShots(await loadAllEspressoShots());
   };
 
   if (!snapshot) {
@@ -173,12 +312,13 @@ export const App: React.FC = () => {
 
   const recipe = getRecipeById(config.recipeId);
   const bean = getBeanById(config.beanId);
+  const espressoBean = getBeanById(espressoConfig.beanId);
 
   return (
     <div className="min-h-screen bg-espresso-950 text-crema-100 flex flex-col">
       <Header
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={handleModeChange}
         quality={quality}
         onQualityChange={handleQualityChange}
         soundEnabled={soundEnabled}
@@ -188,7 +328,6 @@ export const App: React.FC = () => {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5">
         {mode === 'brewing' ? (
-          /* PC: 2-column workbench | Mobile Portrait: Upper canvas + Lower one-handed controls */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div className="lg:col-span-7 xl:col-span-8">
               <PourCanvas
@@ -218,22 +357,40 @@ export const App: React.FC = () => {
               <PhaseGuide recipe={recipe} snapshot={snapshot} />
             </div>
           </div>
-        ) : mode === 'espresso' ? (
-          <EspressoView quality={quality} onOpenGuide={() => setShowGuideModal(true)} />
+        ) : mode === 'espresso' && espressoSnapshot ? (
+          <EspressoView
+            quality={quality}
+            config={espressoConfig}
+            snapshot={espressoSnapshot}
+            sliderBar={espressoSliderBar}
+            onPressureChange={handleEspressoPressure}
+            onConfigChange={handleEspressoConfigChange}
+            onSelectPreset={handleSelectEspressoPreset}
+            onFinishNow={finishEspressoNow}
+            onReset={handleResetEspresso}
+            onOpenGuide={() => setShowGuideModal(true)}
+          />
         ) : (
           <LabView
+            labTab={labTab}
+            onLabTabChange={setLabTab}
             snapshot={snapshot}
             config={config}
             savedRecords={savedRecords}
             onSaveCurrent={handleSaveCurrent}
             onDeleteRecord={handleDeleteRecord}
+            espressoSnapshot={espressoSnapshot}
+            espressoConfig={espressoConfig}
+            savedEspressoShots={savedEspressoShots}
+            onSaveCurrentEspresso={handleSaveCurrentEspresso}
+            onDeleteEspressoShot={handleDeleteEspressoShot}
           />
         )}
       </main>
 
       {showGuideModal && (
         <BeginnerGuideModal
-          initialTab={mode === 'espresso' ? 'espresso' : 'v60'}
+          initialTab={mode === 'espresso' || (mode === 'lab' && labTab === 'espresso') ? 'espresso' : 'v60'}
           onClose={handleCloseGuide}
         />
       )}
@@ -246,10 +403,27 @@ export const App: React.FC = () => {
           onSave={handleSaveCurrent}
           onGoLab={() => {
             setShowResultModal(false);
+            setLabTab('v60');
             setMode('lab');
           }}
           onBrewAgain={handleReset}
           onClose={() => setShowResultModal(false)}
+        />
+      )}
+
+      {showEspressoResult && espressoSnapshot && (
+        <EspressoResultModal
+          snapshot={espressoSnapshot}
+          beanName={espressoBean.name}
+          saved={savedCurrentEspresso}
+          onSave={handleSaveCurrentEspresso}
+          onGoLab={() => {
+            setShowEspressoResult(false);
+            setLabTab('espresso');
+            setMode('lab');
+          }}
+          onPullAgain={handleResetEspresso}
+          onClose={() => setShowEspressoResult(false)}
         />
       )}
     </div>

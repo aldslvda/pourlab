@@ -1,11 +1,14 @@
 import React from 'react';
-import { Award, RotateCcw, X } from 'lucide-react';
+import { Award, FlaskConical, RotateCcw, Save, X } from 'lucide-react';
 import type { EspressoSnapshot } from '../../core/espresso-engine/espressoEngine';
 import { FlavorRadarChart } from '../laboratory/FlavorRadarChart';
 
 interface EspressoResultModalProps {
   snapshot: EspressoSnapshot;
   beanName: string;
+  saved: boolean;
+  onSave: () => void;
+  onGoLab: () => void;
   onPullAgain: () => void;
   onClose: () => void;
 }
@@ -21,6 +24,9 @@ const GRADE_STYLE: Record<EspressoSnapshot['score']['grade'], string> = {
 export const EspressoResultModal: React.FC<EspressoResultModalProps> = ({
   snapshot,
   beanName,
+  saved,
+  onSave,
+  onGoLab,
   onPullAgain,
   onClose,
 }) => {
@@ -103,10 +109,29 @@ export const EspressoResultModal: React.FC<EspressoResultModalProps> = ({
             ))}
           </ul>
 
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              disabled={saved}
+              onClick={onSave}
+              className="py-2.5 px-3 rounded-xl text-xs font-semibold bg-espresso-800 hover:bg-espresso-700 disabled:opacity-60 text-crema-100 border border-crema-500/20 flex items-center justify-center gap-1.5 transition"
+            >
+              <Save className="w-3.5 h-3.5 text-amber-400" />
+              {saved ? '已保存到实验室' : '保存到实验室'}
+            </button>
+            <button
+              type="button"
+              onClick={onGoLab}
+              className="py-2.5 px-3 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-espresso-950 flex items-center justify-center gap-1.5 transition"
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              意式实验室分析
+            </button>
+          </div>
           <button
             type="button"
             onClick={onPullAgain}
-            className="w-full py-2.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-espresso-950 flex items-center justify-center gap-1.5 transition"
+            className="w-full py-2 rounded-xl text-xs text-crema-400 hover:text-crema-100 flex items-center justify-center gap-1 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             再压一杯浓缩
