@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="hidden min-[360px]:flex w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 items-center justify-center shadow-lg shadow-amber-900/40 shrink-0">
             <Coffee className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-espresso-950" />
           </div>
-          <div className="leading-tight hidden lg:block">
+          <div className="leading-tight hidden md:block">
             <div className="text-xs sm:text-sm font-bold tracking-tight text-crema-100 whitespace-nowrap">PourLab</div>
             <div className="text-[10px] text-crema-400 hidden sm:block whitespace-nowrap">咖啡萃取与风味实验室</div>
           </div>

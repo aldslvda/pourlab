@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { BookOpen, Flame, RotateCcw, Eye, FlaskConical } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BookOpen, ChevronDown, ChevronUp, Flame, RotateCcw, Eye, FlaskConical } from 'lucide-react';
 import { target } from '../../core/moka';
+import type { QualityLevel } from '../../core/types';
 import { BEAN_PROFILES, getBeanById } from '../../data/beans/beans';
 import type { useMoka } from '../../hooks/useMoka';
 import { MokaPot } from './MokaPot';
@@ -23,10 +24,12 @@ const ranges = [
 ] as const;
 export function MokaView({
   moka,
+  quality,
   openLab,
   guide,
 }: {
   moka: ReturnType<typeof useMoka>;
+  quality: QualityLevel;
   openLab: () => void;
   guide: () => void;
 }) {
@@ -38,6 +41,10 @@ export function MokaView({
   const idle = s.phase === 'idle',
     done = s.phase === 'done',
     late = s.phase === 'sputtering';
+  const [paramsExpanded, setParamsExpanded] = useState(idle);
+  useEffect(() => {
+    setParamsExpanded(idle);
+  }, [idle]);
   const saved = moka.records.some((r) => r.id === s.id);
   const tip = idle
     ? '中火加热，看到第一滴咖啡后转小火。'
@@ -84,6 +91,7 @@ export function MokaView({
             fill={Math.min(1, fraction)}
             sputtering={late}
             cutaway={cut}
+            quality={quality}
           />
         </div>
         <div className="px-4 pb-4 space-y-2">
@@ -163,20 +171,21 @@ export function MokaView({
               className="block w-full"
               aria-label="摩卡壶火力"
               type="range"
-              min={15}
+              min={0}
               max={100}
+              step={5}
               value={s.heat}
               onChange={(e) => moka.changeHeat(+e.target.value)}
             />
-            <div className="grid grid-cols-3 gap-2">
-              {[35, 60, 90].map((h, i) => (
+            <div className="grid grid-cols-4 gap-1.5">
+              {[0, 35, 60, 90].map((h, i) => (
                 <button
                   key={h}
                   onClick={() => moka.changeHeat(h)}
                   aria-pressed={s.heat === h}
                   className={`${button} px-1 ${s.heat === h ? 'bg-amber-500/20 text-amber-200 border-amber-400/60' : 'text-crema-300'}`}
                 >
-                  {['小火', '中火', '大火'][i]} {h}%
+                  {['关火', '小火', '中火', '大火'][i]} {h}%
                 </button>
               ))}
             </div>
@@ -201,43 +210,58 @@ export function MokaView({
             {moka.error}
           </p>
         )}
-        <fieldset disabled={!idle} className={`${panel} space-y-3 text-xs`}>
-          <div className="flex justify-between">
-            <strong>摩卡壶配方</strong>
-            <span className="text-crema-400">{idle ? '三杯份 · 点火后锁定' : '参数已锁定'}</span>
-          </div>
-          <select
-            aria-label="摩卡壶咖啡豆"
-            className="w-full rounded-lg bg-espresso-950 border border-crema-500/20 p-2"
-            value={c.beanId}
-            onChange={(e) => moka.setConfig({ ...c, beanId: e.target.value })}
+        <div className={`${panel} space-y-3 text-xs`}>
+          <button
+            type="button"
+            onClick={() => setParamsExpanded((v) => !v)}
+            className="w-full flex items-center justify-between text-left"
           >
-            {BEAN_PROFILES.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-          <div className="grid grid-cols-2 gap-4">
-            {ranges.map(([key, label, unit, min, max, step]) => (
-              <label key={key} className="min-w-0 text-crema-300">
-                {label}
-                <span className="float-right font-mono text-crema-100">
-                  {c[key]} {unit}
-                </span>
-                <input
-                  className="w-full mt-2 disabled:opacity-50"
-                  type="range"
-                  min={min}
-                  max={max}
-                  step={step}
-                  value={c[key]}
-                  onChange={(e) => moka.setConfig({ ...c, [key]: +e.target.value })}
-                />
-              </label>
-            ))}
-          </div>
-        </fieldset>
+            <strong className="truncate text-crema-200">
+              {paramsExpanded
+                ? '摩卡壶配方'
+                : `${getBeanById(c.beanId).name.split('·')[1]?.trim() || getBeanById(c.beanId).name} · ${c.dose}g / ${c.water}g · ${c.grind}µm · ${c.startTemp}°C`}
+            </strong>
+            <span className="inline-flex items-center gap-1.5 text-crema-400 shrink-0">
+              <span>{idle ? '三杯份 · 点火后锁定' : '已锁定'}</span>
+              {paramsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </span>
+          </button>
+          {paramsExpanded && (
+            <fieldset disabled={!idle} className="space-y-3">
+              <select
+                aria-label="摩卡壶咖啡豆"
+                className="w-full rounded-lg bg-espresso-950 border border-crema-500/20 p-2 disabled:opacity-60"
+                value={c.beanId}
+                onChange={(e) => moka.setConfig({ ...c, beanId: e.target.value })}
+              >
+                {BEAN_PROFILES.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-4">
+                {ranges.map(([key, label, unit, min, max, step]) => (
+                  <label key={key} className="min-w-0 text-crema-300">
+                    {label}
+                    <span className="float-right font-mono text-crema-100">
+                      {c[key]} {unit}
+                    </span>
+                    <input
+                      className="w-full mt-2 disabled:opacity-50"
+                      type="range"
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={c[key]}
+                      onChange={(e) => moka.setConfig({ ...c, [key]: +e.target.value })}
+                    />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+        </div>
       </div>
     </div>
   );

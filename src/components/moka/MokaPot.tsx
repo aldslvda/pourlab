@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import type { QualityLevel } from '../../core/types'
 
 type MokaPotProps = {
   heat: number
@@ -7,11 +8,12 @@ type MokaPotProps = {
   flow: number
   sputtering: boolean
   cutaway: boolean
+  quality?: QualityLevel
 }
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
-export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway }: MokaPotProps) {
+export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway, quality = 'high' }: MokaPotProps) {
   const prefix = useId().replace(/:/g, '')
   const id = (key: string) => `${prefix}-${key}`
   const paint = (key: string) => `url(#${id(key)})`
@@ -105,7 +107,7 @@ export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway }: MokaPot
           <rect x="118" y="207" width="132" height="72" fill={paint('interior')} />
           <rect x="118" y={water} width="132" height="52" fill={paint('water')} />
           <path d={`M119 ${water}h130`} stroke="#b9f1fa" strokeWidth="2" />
-          {steam > 0 && Array.from({ length: 12 }, (_, i) => <circle key={i} cx={133 + (i * 37) % 103} cy="279" r={1 + i % 3} stroke="#c2f5ff" opacity={steam * .75}>
+          {steam > 0 && quality !== 'low' && Array.from({ length: quality === 'high' ? 12 : 6 }, (_, i) => <circle key={i} cx={133 + (i * 37) % 103} cy="279" r={1 + i % 3} stroke="#c2f5ff" opacity={steam * .75}>
             <animate attributeName="cy" values={`279;${water + 2}`} dur={`${1.3 - steam * .6}s`} begin={`${-i * .26}s`} repeatCount="indefinite" />
           </circle>)}
           <path d="M149 207H219V222L191 235V273H177V235L149 222Z" fill={metal} stroke="#322f2a" />

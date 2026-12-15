@@ -123,6 +123,14 @@ export const App: React.FC = () => {
     prevPhaseRef.current = snapshot.phase;
   }, [snapshot, mode]);
 
+  // Moka audio feedback when brewing/sputtering
+  useEffect(() => {
+    if (mode !== 'moka') return;
+    const activeFlow = moka.current.phase === 'brewing' || moka.current.phase === 'sputtering';
+    const hiss = moka.current.phase === 'sputtering' ? 8.5 : moka.current.flow * 2.2;
+    audioRef.current.update(activeFlow, hiss, moka.current.flow, 0.05);
+  }, [mode, moka.current]);
+
   // Espresso completion modal
   useEffect(() => {
     if (!espressoSnapshot) return;
@@ -363,7 +371,12 @@ export const App: React.FC = () => {
             </div>
           </div>
         ) : mode === 'moka' ? (
-          <MokaView moka={moka} openLab={() => handleModeChange('lab')} guide={() => setShowGuideModal(true)} />
+          <MokaView
+            moka={moka}
+            quality={quality}
+            openLab={() => handleModeChange('lab')}
+            guide={() => setShowGuideModal(true)}
+          />
         ) : mode === 'espresso' && espressoSnapshot ? (
           <EspressoView
             quality={quality}

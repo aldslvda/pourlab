@@ -150,7 +150,7 @@ export function MokaLab({ current, records, onSave, onDelete, onBrew }: MokaLabP
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 px-3 py-5 text-crema-100 sm:px-6">
+    <div className="space-y-4 text-crema-100">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">摩卡壶实验室</h2>
