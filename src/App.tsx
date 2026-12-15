@@ -10,6 +10,7 @@ import { PourCanvas } from './components/brewing/PourCanvas';
 import { BrewControls } from './components/brewing/BrewControls';
 import { PhaseGuide } from './components/brewing/PhaseGuide';
 import { LabView } from './components/laboratory/LabView';
+import { EspressoView } from './components/espresso/EspressoView';
 import { ResultModal } from './components/common/ResultModal';
 import { BeginnerGuideModal } from './components/common/BeginnerGuideModal';
 
@@ -217,6 +218,8 @@ export const App: React.FC = () => {
               <PhaseGuide recipe={recipe} snapshot={snapshot} />
             </div>
           </div>
+        ) : mode === 'espresso' ? (
+          <EspressoView quality={quality} />
         ) : (
           <LabView
             snapshot={snapshot}

@@ -1,8 +1,8 @@
 import React from 'react';
-import { Coffee, FlaskConical, Volume2, VolumeX, Gauge, HelpCircle } from 'lucide-react';
+import { Coffee, FlaskConical, Volume2, VolumeX, Gauge, HelpCircle, Flame } from 'lucide-react';
 import type { QualityLevel } from '../../core/types';
 
-export type AppMode = 'brewing' | 'lab';
+export type AppMode = 'brewing' | 'espresso' | 'lab';
 
 interface HeaderProps {
   mode: AppMode;
@@ -42,26 +42,41 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('brewing')}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
               mode === 'brewing'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
             }`}
           >
-            <Coffee className="w-3.5 h-3.5 shrink-0" />
-            <span>手冲台</span>
+            <Coffee className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span className="sm:hidden">手冲</span>
+            <span className="hidden sm:inline">手冲 V60</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange('espresso')}
+            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+              mode === 'espresso'
+                ? 'bg-amber-500 text-espresso-950 shadow'
+                : 'text-crema-300 hover:text-crema-100'
+            }`}
+          >
+            <Flame className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span className="sm:hidden">意式</span>
+            <span className="hidden sm:inline">手压浓缩</span>
           </button>
           <button
             type="button"
             onClick={() => onModeChange('lab')}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
               mode === 'lab'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
             }`}
           >
-            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-            <span>实验室</span>
+            <FlaskConical className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+            <span className="sm:hidden">实验</span>
+            <span className="hidden sm:inline">实验室</span>
           </button>
         </div>
 

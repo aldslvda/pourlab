@@ -131,6 +131,32 @@ export const BEAN_PROFILES: BeanProfile[] = [
     accentColor: '#d97706',
     description: '高溶解度、排气旺盛，建议降低水温与适当调粗研磨，突出巧克力甜感。',
   },
+  {
+    id: 'modern-espresso-blend',
+    name: '意式拼配 · 经典奶油可可',
+    englishName: 'Modern Espresso Blend (Brazil × Ethiopia)',
+    origin: '巴西喜拉多 × 埃塞俄比亚日晒',
+    process: '日晒拼配 Blend',
+    roast: 'medium',
+    roastLabel: '中深烘 Espresso',
+    roastIndex: 0.68,
+    density: 0.92,
+    solubility: 1.15,
+    maxExtractable: 0.315,
+    co2Factor: 0.92,
+    baseFlavor: {
+      acidity: 52,
+      sweetness: 88,
+      bitterness: 58,
+      body: 92,
+      clarity: 74,
+    },
+    tastingNotes: ['黑巧克力', '烤坚果', '焦糖奶油', '微醺莓果'],
+    recommendedTempC: 92,
+    recommendedGrindMicrons: 780,
+    accentColor: '#b45309',
+    description: '专为浓缩与奶咖设计的均衡拼配，油脂（Crema）丰厚绵密，甜感与醇厚度俱佳。',
+  },
 ];
 
 export function getBeanById(id: string): BeanProfile {

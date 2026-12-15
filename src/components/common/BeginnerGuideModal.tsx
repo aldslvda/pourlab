@@ -150,13 +150,18 @@ export const BeginnerGuideModal: React.FC<BeginnerGuideModalProps> = ({ onClose 
           </section>
 
           {/* 4. Fun extras */}
-          <div className="flex items-start gap-2 rounded-2xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 text-[11px] text-amber-100">
+          <div className="flex items-start gap-2 rounded-2xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 text-[11px] text-amber-100 space-y-1">
             <div className="flex items-center gap-1 shrink-0 mt-0.5 text-amber-300">
               <Eye className="w-3.5 h-3.5" />
               <FlaskConical className="w-3.5 h-3.5" />
             </div>
-            <div>
-              <strong>进阶彩蛋：</strong>冲煮时点击画布右上角 <strong>👁️ 粉床透视</strong> 可实时看内部萃取热力；冲完切换到顶部 <strong>「实验室」</strong> 还能查看粉床剖面、风味雷达和 A/B 对比！
+            <div className="space-y-1">
+              <div>
+                <strong>进阶彩蛋：</strong>冲煮时点画布右上角 <strong>👁️ 粉床/粉饼透视</strong> 可实时看内部热力；冲完去 <strong>「实验室」</strong> 看粉床剖面、风味雷达与 A/B 对比。
+              </div>
+              <div>
+                <strong>🔥 手压浓缩玩法：</strong>切到顶部 <strong>「手压浓缩 / 意式」</strong>，先按 <strong>2.5 Bar 预浸泡</strong> 6–8 秒润透粉饼，再拉到 <strong>9 Bar</strong> 压出黄金油脂，后段缓降至 <strong>6 Bar</strong> 收尾即可冲出 S 级意式！
+              </div>
             </div>
           </div>
         </div>
