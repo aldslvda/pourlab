@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BarChart3, Flame, GitCompare, Sparkles, Activity, Trash2, Save } from 'lucide-react';
 import type { BrewConfig, SavedBrewRecord, SimulationSnapshot } from '../../core/types';
+import { getBeanById } from '../../data/beans/beans';
 import { ScaBrewingChart } from './ScaBrewingChart';
 import { FlowCurvesChart } from './FlowCurvesChart';
 import { CoffeeBedHeatmap } from './CoffeeBedHeatmap';
@@ -25,7 +26,24 @@ export const LabView: React.FC<LabViewProps> = ({
 }) => {
   const [mobileTab, setMobileTab] = useState<MobileTab>('overview');
   const [compareAId, setCompareAId] = useState<string>('current');
-  const [compareBId, setCompareBId] = useState<string>(savedRecords[0]?.id ?? '');
+
+  const findBestMatchB = (beanId: string, records: SavedBrewRecord[]) => {
+    // Prefer the same bean's built-in golden reference or latest same-bean saved record
+    const sameBeanUser = records.find((r) => !r.id.startsWith('ref-') && r.config.beanId === beanId);
+    const sameBeanRef = records.find((r) => r.id === `ref-${beanId}`);
+    return sameBeanUser?.id ?? sameBeanRef?.id ?? records[0]?.id ?? '';
+  };
+
+  const [compareBId, setCompareBId] = useState<string>(() => findBestMatchB(config.beanId, savedRecords));
+
+  // Auto-switch Group B to match current bean whenever user changes bean
+  useEffect(() => {
+    setCompareBId(findBestMatchB(config.beanId, savedRecords));
+  }, [config.beanId, savedRecords]);
+
+  const userRecords = savedRecords.filter((r) => !r.id.startsWith('ref-'));
+  const refRecords = savedRecords.filter((r) => r.id.startsWith('ref-'));
+  const currentBean = getBeanById(config.beanId);
 
   const resolveRecord = (id: string) => {
     if (id === 'current') {
@@ -184,27 +202,51 @@ export const LabView: React.FC<LabViewProps> = ({
             onChange={(e) => setCompareAId(e.target.value)}
             className="w-full rounded-lg bg-espresso-900 border border-crema-500/20 px-2 py-1.5 text-xs text-crema-100"
           >
-            <option value="current">当前冲煮 (实时)</option>
-            {savedRecords.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label} ({r.grade} · {r.extractionYieldPct}%)
-              </option>
-            ))}
+            <option value="current">
+              当前冲煮 · {currentBean.name.split('·')[1]?.trim() || currentBean.name} ({config.waterTempC}°C/{config.grindMicrons}µm)
+            </option>
+            {userRecords.length > 0 && (
+              <optgroup label="我的保存记录">
+                {userRecords.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="各豆种黄金参考基准">
+              {refRecords.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
 
         <div className="rounded-xl bg-espresso-950/80 p-2.5 border border-sky-500/30">
-          <label className="block text-[11px] text-sky-300 font-medium mb-1">对照组 B (天蓝)</label>
+          <label className="block text-[11px] text-sky-300 font-medium mb-1">对照组 B (天蓝 · 自动匹配同豆种)</label>
           <select
             value={compareBId || savedRecords[0]?.id || ''}
             onChange={(e) => setCompareBId(e.target.value)}
             className="w-full rounded-lg bg-espresso-900 border border-crema-500/20 px-2 py-1.5 text-xs text-crema-100"
           >
-            {savedRecords.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label} ({r.grade} · {r.extractionYieldPct}%)
-              </option>
-            ))}
+            {userRecords.length > 0 && (
+              <optgroup label="我的保存记录">
+                {userRecords.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="各豆种黄金参考基准">
+              {refRecords.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label} ({r.grade} · {r.extractionYieldPct}%)
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
       </div>
@@ -297,7 +339,7 @@ export const LabView: React.FC<LabViewProps> = ({
                   {r.grade} ({r.overallScore}) · EY {r.extractionYieldPct}% · TDS {r.tdsPct}% · {r.config.waterTempC}°C
                 </div>
               </div>
-              {!r.id.startsWith('seed-') && (
+              {!r.id.startsWith('ref-') && !r.id.startsWith('seed-') && (
                 <button
                   type="button"
                   onClick={() => onDeleteRecord(r.id)}

@@ -1,4 +1,5 @@
 import type { SavedBrewRecord } from '../core/types';
+import { BEAN_PROFILES } from '../data/beans/beans';
 import { V60_GEOMETRY } from '../equipment/v60/v60';
 
 const DB_NAME = 'pourlab-coffee-db';
@@ -68,90 +69,57 @@ function makeSampleHistory(totalSec: number, targetWater: number, finalTds: numb
   return pts;
 }
 
-export const SEED_RECORDS: SavedBrewRecord[] = [
-  {
-    id: 'seed-golden-yirga',
-    createdAt: Date.now() - 86400_000 * 2,
-    label: '参考基准 · 耶加雪菲黄金萃取',
+/**
+ * Built-in Golden Cup reference baseline for every bean so A/B comparison
+ * always has a same-bean benchmark ready.
+ */
+export const BEAN_REFERENCE_RECORDS: SavedBrewRecord[] = BEAN_PROFILES.map((bean, idx) => {
+  const shortName = bean.name.split('·')[1]?.trim() || bean.name;
+  const targetTime = bean.roast === 'dark' ? 128 : bean.roast === 'light' ? 152 : 142;
+  const ey = bean.roast === 'dark' ? 19.6 : 20.2;
+  const tds = bean.roast === 'dark' ? 1.38 : 1.32;
+  return {
+    id: `ref-${bean.id}`,
+    createdAt: Date.now() - 86400_000 * (idx + 2),
+    label: `黄金基准 · ${shortName} (${bean.recommendedTempC}°C/${bean.recommendedGrindMicrons}µm)`,
     config: {
-      beanId: 'ethiopia-yirgacheffe',
+      beanId: bean.id,
       recipeId: 'v60-classic',
       doseG: 15,
       targetWaterG: 240,
-      waterTempC: 93,
-      grindMicrons: 650,
+      waterTempC: bean.recommendedTempC,
+      grindMicrons: bean.recommendedGrindMicrons,
     },
-    beanName: '埃塞俄比亚 · 耶加雪菲',
+    beanName: bean.name,
     recipeName: '经典三段式 V60',
-    timeSec: 148,
+    timeSec: targetTime,
     waterPouredG: 240,
     beverageWeightG: 210,
-    tdsPct: 1.34,
-    extractionYieldPct: 20.2,
+    tdsPct: tds,
+    extractionYieldPct: ey,
     overallScore: 93,
     grade: 'S',
     scaZone: 'ideal',
     scaZoneLabel: 'SCA 黄金萃取区 (Ideal)',
-    uniformityPct: 89,
-    bypassPct: 3.4,
+    uniformityPct: 90,
+    bypassPct: 3.2,
     bloomQualityPct: 95,
     flavor: {
-      acidity: 84,
-      sweetness: 86,
-      bitterness: 24,
-      body: 58,
-      clarity: 91,
+      acidity: bean.baseFlavor.acidity,
+      sweetness: Math.min(96, bean.baseFlavor.sweetness + 6),
+      bitterness: bean.baseFlavor.bitterness,
+      body: bean.baseFlavor.body,
+      clarity: bean.baseFlavor.clarity,
       balance: 92,
-      notes: ['茉莉花香', '白桃', '佛手柑', '蜂蜜回甘'],
-      descriptor: '黄金杯标准！花果香气绽放，酸甜平衡且余韵悠长',
+      notes: [...bean.tastingNotes.slice(0, 3), '蜂蜜回甘'],
+      descriptor: '黄金杯标准！产地风味与甜感均衡绽放，余韵干净悠长',
     },
-    history: makeSampleHistory(148, 240, 1.34, 20.2, 91.5),
-    finalCells: makeSampleCells(0.202, 87.2, 0.025),
+    history: makeSampleHistory(targetTime, 240, tds, ey, bean.recommendedTempC - 1.5),
+    finalCells: makeSampleCells(ey / 100, bean.recommendedTempC - 5.5, 0.022),
     gridRows: V60_GEOMETRY.gridRows,
     gridCols: V60_GEOMETRY.gridCols,
-  },
-  {
-    id: 'seed-fast-coarse',
-    createdAt: Date.now() - 86400_000,
-    label: '对照实验 · 粗研磨快流偏酸',
-    config: {
-      beanId: 'ethiopia-yirgacheffe',
-      recipeId: 'single-pour-clarity',
-      doseG: 15,
-      targetWaterG: 240,
-      waterTempC: 88,
-      grindMicrons: 920,
-    },
-    beanName: '埃塞俄比亚 · 耶加雪菲',
-    recipeName: '一刀流高干净度法',
-    timeSec: 102,
-    waterPouredG: 240,
-    beverageWeightG: 212,
-    tdsPct: 1.08,
-    extractionYieldPct: 16.4,
-    overallScore: 67,
-    grade: 'C',
-    scaZone: 'under-weak',
-    scaZoneLabel: '萃取不足 · 偏淡',
-    uniformityPct: 76,
-    bypassPct: 7.8,
-    bloomQualityPct: 72,
-    flavor: {
-      acidity: 91,
-      sweetness: 58,
-      bitterness: 18,
-      body: 42,
-      clarity: 82,
-      balance: 66,
-      notes: ['青柠锐酸', '草本微涩', '茉莉花香'],
-      descriptor: '萃取不足且偏淡，酸质尖锐、甜感单薄',
-    },
-    history: makeSampleHistory(102, 240, 1.08, 16.4, 86.4),
-    finalCells: makeSampleCells(0.164, 82.1, 0.045),
-    gridRows: V60_GEOMETRY.gridRows,
-    gridCols: V60_GEOMETRY.gridCols,
-  },
-];
+  };
+});
 
 export async function loadAllBrews(): Promise<SavedBrewRecord[]> {
   try {
@@ -161,13 +129,13 @@ export async function loadAllBrews(): Promise<SavedBrewRecord[]> {
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
       req.onsuccess = () => {
-        const list = (req.result as SavedBrewRecord[]).sort((a, b) => b.createdAt - a.createdAt);
-        resolve(list.length > 0 ? list : SEED_RECORDS);
+        const userList = (req.result as SavedBrewRecord[]).sort((a, b) => b.createdAt - a.createdAt);
+        resolve([...userList, ...BEAN_REFERENCE_RECORDS]);
       };
       req.onerror = () => reject(req.error);
     });
   } catch {
-    return SEED_RECORDS;
+    return BEAN_REFERENCE_RECORDS;
   }
 }
 
