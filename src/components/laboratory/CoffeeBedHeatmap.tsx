@@ -30,10 +30,20 @@ function colorForCell(cell: BedCell, metric: HeatmapMetric): string {
   const ey = cell.extraction * 100;
   if (cell.moisture < 0.1) return '#29201b';
   if (ey < 16) return '#0284c7'; // Under-extracted cool blue
-  if (ey < 18) return '#14b8a6'; // Approaching ideal
+  if (ey < 18) return '#14b8a6'; // Approaching ideal teal
   if (ey <= 22) return '#10b981'; // Ideal emerald
-  if (ey <= 24.5) return '#f59e0b'; // Slightly high
-  return '#ef4444'; // Over-extracted
+  if (ey <= 24.5) return '#f59e0b'; // Slightly high amber
+  return '#ef4444'; // Over-extracted red
+}
+
+function extractionBandLabel(cell: BedCell): string {
+  if (cell.moisture < 0.1) return '未浸润';
+  const ey = cell.extraction * 100;
+  if (ey < 16) return '欠萃';
+  if (ey < 18) return '略欠';
+  if (ey <= 22) return '理想黄金';
+  if (ey <= 24.5) return '偏高/过萃边缘';
+  return '过萃';
 }
 
 export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
@@ -44,6 +54,7 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
   bedAvgTempC,
 }) => {
   const [metric, setMetric] = useState<HeatmapMetric>('extraction');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const W = 340;
   const H = 205;
@@ -55,6 +66,10 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
   const botHalfW = 24;
 
   const halfWAt = (fracFromTop: number) => topHalfW - (topHalfW - botHalfW) * fracFromTop;
+
+  const selectedCell = selectedKey
+    ? cells.find((c) => `${c.d}-${c.r}` === selectedKey) ?? null
+    : null;
 
   return (
     <div className="space-y-2.5">
@@ -82,9 +97,15 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
         </div>
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[360px] mx-auto h-auto">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full max-w-[360px] mx-auto h-auto select-none"
+        onPointerLeave={() => setSelectedKey(null)}
+      >
         {/* Symmetrical 2D V60 cone cellular grid */}
         {cells.map((cell) => {
+          const key = `${cell.d}-${cell.r}`;
+          const isSelected = key === selectedKey;
           const f0 = cell.d / gridRows;
           const f1 = (cell.d + 1) / gridRows;
           const y0 = topY + f0 * coneH;
@@ -102,9 +123,24 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
           const leftPts = `${cx - hw0 * r1},${y0} ${cx - hw0 * r0},${y0} ${cx - hw1 * r0},${y1} ${cx - hw1 * r1},${y1}`;
 
           return (
-            <g key={`${cell.d}-${cell.r}`}>
-              <polygon points={rightPts} fill={fill} stroke="#140e0b" strokeWidth={0.7} />
-              <polygon points={leftPts} fill={fill} stroke="#140e0b" strokeWidth={0.7} />
+            <g
+              key={key}
+              className="cursor-pointer"
+              onPointerEnter={() => setSelectedKey(key)}
+              onClick={() => setSelectedKey((prev) => (prev === key ? null : key))}
+            >
+              <polygon
+                points={rightPts}
+                fill={fill}
+                stroke={isSelected ? '#ffffff' : '#140e0b'}
+                strokeWidth={isSelected ? 1.8 : 0.7}
+              />
+              <polygon
+                points={leftPts}
+                fill={fill}
+                stroke={isSelected ? '#ffffff' : '#140e0b'}
+                strokeWidth={isSelected ? 1.8 : 0.7}
+              />
             </g>
           );
         })}
@@ -115,10 +151,19 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
           fill="none"
           stroke="rgba(245, 232, 212, 0.45)"
           strokeWidth={2}
+          className="pointer-events-none"
         />
 
         {/* Center axis dashed line */}
-        <line x1={cx} y1={topY} x2={cx} y2={botY} stroke="rgba(255,255,255,0.22)" strokeDasharray="3 3" />
+        <line
+          x1={cx}
+          y1={topY}
+          x2={cx}
+          y2={botY}
+          stroke="rgba(255,255,255,0.22)"
+          strokeDasharray="3 3"
+          className="pointer-events-none"
+        />
         <text x={cx} y={13} textAnchor="middle" fill="#a89078" fontSize={9.5}>
           中心轴线 ←→ 滤纸壁
         </text>
@@ -127,28 +172,75 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
         </text>
       </svg>
 
-      {/* Legend & stats */}
+      {/* Interactive Cell Readout Bar */}
+      <div className="rounded-xl bg-espresso-950/85 border border-crema-500/15 px-3 py-1.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
+        {selectedCell ? (
+          <>
+            <span className="text-crema-300">
+              第 <strong className="font-mono text-crema-100">{selectedCell.d + 1}</strong> 层 · 距中心第{' '}
+              <strong className="font-mono text-crema-100">{selectedCell.r + 1}</strong> 圈
+              <span className="ml-1.5 text-amber-300">({extractionBandLabel(selectedCell)})</span>
+            </span>
+            <span className="font-mono tabular-nums text-crema-200 flex items-center gap-2.5">
+              <span>
+                萃取 <strong className="text-emerald-300">{(selectedCell.extraction * 100).toFixed(1)}%</strong>
+              </span>
+              <span>
+                温度 <strong className="text-orange-300">{selectedCell.tempC.toFixed(1)}°C</strong>
+              </span>
+              <span>
+                含水 <strong className="text-sky-300">{Math.round(selectedCell.moisture * 100)}%</strong>
+              </span>
+            </span>
+          </>
+        ) : (
+          <span className="text-crema-400">👆 悬停或点击上方任意粉床格子，查看该位置的局部萃取率、温度与含水量</span>
+        )}
+      </div>
+
+      {/* Complete Legend & stats */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-espresso-950/70 rounded-xl px-3 py-2 border border-crema-500/10">
         {metric === 'extraction' ? (
-          <div className="flex items-center gap-2.5 text-crema-300">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-crema-300">
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-sky-600 inline-block" /> 欠萃
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#0284c7] inline-block" /> 欠萃 &lt;16%
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" /> 理想 (18-22%)
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#14b8a6] inline-block" /> 略欠 16-18%
             </span>
             <span className="flex items-center gap-1">
-              <i className="w-2.5 h-2.5 rounded-sm bg-red-500 inline-block" /> 过萃
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#10b981] inline-block" /> 理想 18-22%
+            </span>
+            <span className="flex items-center gap-1">
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#f59e0b] inline-block" /> 偏高 22-24.5%
+            </span>
+            <span className="flex items-center gap-1">
+              <i className="w-2.5 h-2.5 rounded-sm bg-[#ef4444] inline-block" /> 过萃 &gt;24.5%
             </span>
           </div>
         ) : metric === 'temp' ? (
-          <div className="text-crema-300">
-            粉床均温：<span className="font-mono text-orange-300 font-semibold">{bedAvgTempC.toFixed(1)} °C</span>
+          <div className="flex items-center gap-2 text-crema-300">
+            <span>25°C</span>
+            <span
+              className="w-20 h-2 rounded-full inline-block"
+              style={{ background: 'linear-gradient(90deg, rgb(45,80,190), rgb(160,185,105), rgb(250,80,25))' }}
+            />
+            <span>95°C</span>
+            <span className="ml-1">
+              均温 <strong className="font-mono text-orange-300">{bedAvgTempC.toFixed(1)}°C</strong>
+            </span>
           </div>
         ) : (
-          <div className="text-crema-300">深褐 = 干粉 ｜ 亮蓝 = 完全饱和浸润</div>
+          <div className="flex items-center gap-2 text-crema-300">
+            <span>干粉 0%</span>
+            <span
+              className="w-20 h-2 rounded-full inline-block"
+              style={{ background: 'linear-gradient(90deg, rgb(58,45,42), rgb(16,170,237))' }}
+            />
+            <span>饱和 100%</span>
+          </div>
         )}
-        <div className="font-mono text-emerald-300">均匀度 {uniformityPct}%</div>
+        <div className="font-mono text-emerald-300 shrink-0">均匀度 {uniformityPct}%</div>
       </div>
     </div>
   );
