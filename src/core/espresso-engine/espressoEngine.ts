@@ -119,6 +119,7 @@ export interface EspressoScore {
   grade: 'S' | 'A' | 'B' | 'C' | 'D';
   styleLabel: string;
   preinfusionQualityPct: number;
+  pressureStabilityPct: number;
   channelingPct: number;
   cremaMm: number;
   feedback: string[];
@@ -169,6 +170,12 @@ export class EspressoEngine {
   private preinfusionSec = 0;
   private firstDripSec: number | null = null;
   private peakPressureBar = 0;
+  private prevPressureBar = 0;
+  private hadMainPressure = false;
+  private droppedToZeroMidShot = false;
+  private unseatCount = 0;
+  private pressureJitterAccum = 0;
+  private overPressureSec = 0;
   private lastSampleSec = -1;
   private history: EspressoPoint[] = [];
   private cells: PuckCell[] = [];
@@ -207,6 +214,12 @@ export class EspressoEngine {
     this.preinfusionSec = 0;
     this.firstDripSec = null;
     this.peakPressureBar = 0;
+    this.prevPressureBar = 0;
+    this.hadMainPressure = false;
+    this.droppedToZeroMidShot = false;
+    this.unseatCount = 0;
+    this.pressureJitterAccum = 0;
+    this.overPressureSec = 0;
     this.lastSampleSec = -1;
     this.history = [];
     this.initCells();
@@ -250,11 +263,36 @@ export class EspressoEngine {
 
     // Hydraulic pressure response (manual lever has smooth mechanical inertia)
     const rampRate = this.targetPressureBar > this.actualPressureBar ? 6.5 : 8.0;
+    this.prevPressureBar = this.actualPressureBar;
     this.actualPressureBar += (this.targetPressureBar - this.actualPressureBar) * Math.min(1, dt * rampRate);
     this.peakPressureBar = Math.max(this.peakPressureBar, this.actualPressureBar);
 
     const p = this.actualPressureBar;
+    const dpDt = Math.abs(p - this.prevPressureBar) / Math.max(dt, 0.01);
     const tampResistance = this.config.tamp === 'light' ? 0.84 : this.config.tamp === 'heavy' ? 1.15 : 1.0;
+
+    // Track mid-shot depressurization (unseating the puck!) & violent lever oscillations
+    if (this.phase === 'extracting' && p >= 4.5) {
+      this.hadMainPressure = true;
+    }
+    if (this.hadMainPressure && p < 1.0 && this.yieldG < this.config.targetYieldG * 0.88) {
+      this.droppedToZeroMidShot = true;
+    }
+    if (this.droppedToZeroMidShot && p >= 3.0) {
+      // Re-pressurizing after dropping to 0 Bar unseats & cracks the coffee puck!
+      this.droppedToZeroMidShot = false;
+      this.unseatCount += 1;
+      this.channeling = Math.min(0.92, this.channeling + 0.18);
+      this.puckIntegrity = Math.max(0.35, this.puckIntegrity - 0.1);
+    }
+
+    // Penalize violent pressure swings / jackhammering (> 4.5 Bar/s rate of change)
+    if (this.timeSec > 1.0 && dpDt > 4.5) {
+      const excessSwing = dpDt - 4.5;
+      this.pressureJitterAccum += excessSwing * dt;
+      this.channeling = Math.min(0.92, this.channeling + excessSwing * 0.016 * dt);
+      this.puckIntegrity = Math.max(0.35, this.puckIntegrity - excessSwing * 0.008 * dt);
+    }
 
     // 1. Puck wetting & pre-infusion dynamics
     if (this.puckSaturation < 1 && p > 0.25) {
@@ -267,15 +305,16 @@ export class EspressoEngine {
 
     // Slamming high pressure onto an unsaturated puck or very light tamp causes channeling!
     if (p > 5.5 && this.puckSaturation < 0.82) {
-      const shock = ((p - 5.5) / 5.5) * (1 - this.puckSaturation) * 0.48 * dt;
-      this.channeling = Math.min(0.85, this.channeling + shock);
+      const shock = ((p - 5.5) / 5.5) * (1 - this.puckSaturation) * 0.55 * dt;
+      this.channeling = Math.min(0.92, this.channeling + shock);
     }
     if (this.config.tamp === 'light' && p > 6.5) {
-      this.channeling = Math.min(0.85, this.channeling + 0.025 * dt);
+      this.channeling = Math.min(0.92, this.channeling + 0.025 * dt);
     }
-    // Excessive pressure (>9.6 bar) compresses puck & can fracture edge seal
+    // Excessive pressure (>9.6 bar) compresses puck & fractures edge seal
     if (p > 9.6) {
-      this.channeling = Math.min(0.85, this.channeling + (p - 9.6) * 0.04 * dt);
+      this.overPressureSec += dt;
+      this.channeling = Math.min(0.92, this.channeling + (p - 9.6) * 0.11 * dt);
     }
 
     // Transition from pre-infusion to extracting once saturated or liquid drops
@@ -486,6 +525,7 @@ export class EspressoEngine {
         grade: 'D',
         styleLabel: '待机就绪',
         preinfusionQualityPct: 0,
+        pressureStabilityPct: 100,
         channelingPct: 0,
         cremaMm: 0,
         feedback: ['向下拉动压杆至 2–3 Bar 预浸泡 5–8 秒，再平稳压至 9 Bar 开始萃取。'],
@@ -506,34 +546,54 @@ export class EspressoEngine {
         : clamp(100 - Math.abs(this.preinfusionSec - 6.5) * 12, 25, 95)
     );
 
-    const chanScore = clamp(100 - channelingPct * 1.6, 15, 100);
+    // Pressure curve stability: penalize mid-shot unseating (0 Bar drops), violent swings, and >9.6 Bar spikes
+    const jitterPenalty = this.pressureJitterAccum * 2.2;
+    const unseatPenalty = this.unseatCount * 22;
+    const overPressPenalty = this.overPressureSec * 7.5;
+    const pressureStabilityPct = Math.round(clamp(100 - jitterPenalty - unseatPenalty - overPressPenalty, 0, 100));
+
+    const chanScore = clamp(100 - channelingPct * 1.75, 5, 100);
 
     const [minT, maxT] = preset.targetTimeRange;
     const timeErr = this.timeSec < minT ? minT - this.timeSec : this.timeSec > maxT ? this.timeSec - maxT : 0;
-    const timeScore = clamp(100 - timeErr * 4.5, 25, 100);
+    const timeScore = clamp(100 - timeErr * 4.5, 20, 100);
 
-    const raw =
-      eyScore * 0.34 +
-      tdsScore * 0.22 +
-      chanScore * 0.22 +
-      preinfusionQualityPct * 0.12 +
-      timeScore * 0.1;
+    let raw =
+      eyScore * 0.28 +
+      tdsScore * 0.18 +
+      chanScore * 0.2 +
+      pressureStabilityPct * 0.16 +
+      preinfusionQualityPct * 0.1 +
+      timeScore * 0.08;
+
+    // Severe instability / repeated puck unseating cannot achieve a high score
+    if (this.unseatCount >= 2 || pressureStabilityPct < 45) {
+      raw = Math.min(raw, 64);
+    } else if (this.unseatCount >= 1) {
+      raw = Math.min(raw, 76);
+    }
 
     const overallScore = Math.round(clamp(raw, 0, 100));
     const grade: EspressoScore['grade'] =
       overallScore >= 90 ? 'S' : overallScore >= 80 ? 'A' : overallScore >= 68 ? 'B' : overallScore >= 52 ? 'C' : 'D';
 
     const feedback: string[] = [];
+    if (this.unseatCount > 0) {
+      feedback.push(`萃取中途泄压归零后再次加压（${this.unseatCount} 次），粉饼移位开裂造成严重通道，请保持连续施压！`);
+    }
+    if (pressureStabilityPct < 70) {
+      feedback.push(`控压曲线波动剧烈（稳定度 ${pressureStabilityPct}%），请平滑过渡压力，避免反复猛拉或超 10 Bar 过压。`);
+    }
     if (ey < 18) {
       feedback.push('萃取率偏低 (<18%)：建议调细研磨 15–20µm 或提高 1–2°C 水温，延长萃取时间。');
     } else if (ey > 22) {
       feedback.push('萃取率偏高 (>22%)：可适当调粗研磨，或后半段顺势把压力降到 5–6 Bar 减少尾段苦涩。');
-    } else {
-      feedback.push('萃取率精准落在 18%–22% 黄金意式区间，风味甜感与油脂表现非常出色！');
+    } else if (this.unseatCount === 0 && pressureStabilityPct >= 75) {
+      feedback.push('萃取率精准落在 18%–22% 黄金意式区间，控压稳定顺滑，风味表现优秀！');
     }
 
     if (channelingPct > 22) {
-      feedback.push(`检测到通道效应 (${Math.round(channelingPct)}%)：建议先用 2–3 Bar 预浸泡 5–8 秒润透粉饼，避免直接猛压 9 Bar。`);
+      feedback.push(`检测到通道效应 (${Math.round(channelingPct)}%)：建议先用 2–3 Bar 预浸泡 5–8 秒润透粉饼，避免直接猛压或剧烈晃杆。`);
     }
 
     if (this.timeSec < minT - 3 && this.yieldG >= this.config.targetYieldG * 0.7) {
@@ -551,6 +611,7 @@ export class EspressoEngine {
       grade,
       styleLabel,
       preinfusionQualityPct,
+      pressureStabilityPct,
       channelingPct: Math.round(channelingPct),
       cremaMm: Number(this.cremaMm.toFixed(1)),
       feedback: feedback.slice(0, 4),

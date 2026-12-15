@@ -64,22 +64,26 @@ export const EspressoResultModal: React.FC<EspressoResultModalProps> = ({
           </div>
 
           {/* KPI Grid */}
-          <div className="grid grid-cols-4 gap-2 text-center">
+          <div className="grid grid-cols-5 gap-1.5 text-center">
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
               <div className="text-[10px] text-crema-400">萃取率</div>
-              <div className="text-sm font-mono font-bold text-amber-300">{snapshot.extractionYieldPct}%</div>
+              <div className="text-xs sm:text-sm font-mono font-bold text-amber-300">{snapshot.extractionYieldPct}%</div>
             </div>
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
               <div className="text-[10px] text-crema-400">TDS</div>
-              <div className="text-sm font-mono font-bold text-emerald-300">{snapshot.tdsPct}%</div>
+              <div className="text-xs sm:text-sm font-mono font-bold text-emerald-300">{snapshot.tdsPct}%</div>
             </div>
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
               <div className="text-[10px] text-crema-400">油脂</div>
-              <div className="text-sm font-mono font-bold text-yellow-300">{snapshot.cremaMm}mm</div>
+              <div className="text-xs sm:text-sm font-mono font-bold text-yellow-300">{snapshot.cremaMm}mm</div>
             </div>
             <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
               <div className="text-[10px] text-crema-400">通道率</div>
-              <div className="text-sm font-mono font-bold text-orange-300">{score.channelingPct}%</div>
+              <div className="text-xs sm:text-sm font-mono font-bold text-orange-300">{score.channelingPct}%</div>
+            </div>
+            <div className="rounded-xl bg-espresso-950/80 p-2 border border-crema-500/10">
+              <div className="text-[10px] text-crema-400">控压稳</div>
+              <div className="text-xs sm:text-sm font-mono font-bold text-sky-300">{score.pressureStabilityPct}%</div>
             </div>
           </div>
 
