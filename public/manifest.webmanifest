@@ -1,7 +1,7 @@
 {
-  "name": "PourLab · V60 手冲咖啡实验室",
+  "name": "PourLab · 咖啡萃取实验室",
   "short_name": "PourLab",
-  "description": "V60 手冲咖啡物理萃取模拟、粉床可视化与风味实验室",
+  "description": "V60 手冲、手压浓缩与摩卡壶冲煮模拟和风味实验室",
   "start_url": "./",
   "display": "standalone",
   "orientation": "any",

@@ -1,0 +1,244 @@
+import { useState } from 'react';
+import { BookOpen, Flame, RotateCcw, Eye, FlaskConical } from 'lucide-react';
+import { target } from '../../core/moka';
+import { BEAN_PROFILES, getBeanById } from '../../data/beans/beans';
+import type { useMoka } from '../../hooks/useMoka';
+import { MokaPot } from './MokaPot';
+
+const panel = 'rounded-2xl border border-crema-500/20 bg-espresso-900/85 p-4';
+const button =
+  'rounded-xl border border-crema-500/20 px-3 py-2.5 text-xs font-semibold hover:brightness-125 disabled:opacity-50';
+const phases = {
+  idle: '准备就绪',
+  heating: '下壶升温',
+  brewing: '上壶出液',
+  sputtering: '尾段喷溅',
+  done: '本壶杯测',
+};
+const ranges = [
+  ['dose', '粉量', 'g', 14, 18, 1],
+  ['water', '下壶水量', 'g', 120, 160, 5],
+  ['grind', '研磨度', 'µm', 320, 560, 10],
+  ['startTemp', '起始水温', '°C', 25, 80, 5],
+] as const;
+export function MokaView({
+  moka,
+  openLab,
+  guide,
+}: {
+  moka: ReturnType<typeof useMoka>;
+  openLab: () => void;
+  guide: () => void;
+}) {
+  const [cut, setCut] = useState(true);
+  const s = moka.current,
+    c = s.config,
+    goal = target(c),
+    fraction = s.yieldG / goal;
+  const idle = s.phase === 'idle',
+    done = s.phase === 'done',
+    late = s.phase === 'sputtering';
+  const saved = moka.records.some((r) => r.id === s.id);
+  const tip = idle
+    ? '中火加热，看到第一滴咖啡后转小火。'
+    : done
+      ? s.flavor.descriptor
+      : late
+        ? '咖啡开始喷溅，立即离火！'
+        : fraction >= 0.93
+          ? '接近目标液重，现在可以离火收杯。'
+          : s.first === null
+            ? '观察下壶温度，等咖啡从中柱流出。'
+            : s.heat > 45
+              ? '已经出液，转小火让液柱保持平稳。'
+              : s.flow < 0.4
+                ? '出液偏慢，可稍微提高火力。'
+                : '保持细流，接近目标液重时离火。';
+  return (
+    <div className="grid lg:grid-cols-[1.45fr_1fr] items-start gap-3 sm:gap-4">
+      <section
+        className="rounded-2xl border border-crema-500/20 overflow-hidden"
+        style={{ background: 'radial-gradient(ellipse at 50% 52%, #45291b, #1a110d 65%, #120d0a)' }}
+      >
+        <div className="flex items-center justify-between px-4 pt-3 text-xs">
+          <div>
+            <div className="font-mono text-[10px] tracking-[.22em] text-crema-400">MOKA · 03 CUP</div>
+            <h2 className="font-semibold text-base mt-1">
+              {phases[s.phase]} <span className="font-mono text-amber-300 ml-1">{s.time.toFixed(1)} s</span>
+            </h2>
+          </div>
+          <button
+            aria-pressed={cut}
+            onClick={() => setCut(!cut)}
+            className={`${button} inline-flex items-center gap-1 ${cut ? 'bg-amber-500/15 text-amber-200' : ''}`}
+          >
+            <Eye size={14} />
+            壶身透视
+          </button>
+        </div>
+        <div className="h-[30svh] min-h-[190px] lg:h-[min(55vh,510px)]">
+          <MokaPot
+            heat={idle ? 0 : s.heat}
+            temp={s.temp}
+            flow={s.flow}
+            fill={Math.min(1, fraction)}
+            sputtering={late}
+            cutaway={cut}
+          />
+        </div>
+        <div className="px-4 pb-4 space-y-2">
+          <div className="flex justify-between items-center text-xs text-crema-300">
+            <span>上壶液重</span>
+            <span className="font-mono">
+              <strong className="text-lg text-amber-300">{s.yieldG.toFixed(1)}</strong> / {goal} g
+            </span>
+          </div>
+          <div className="h-1.5 bg-espresso-700 rounded-full overflow-hidden">
+            <div
+              style={{ width: `${Math.min(100, fraction * 100)}%` }}
+              className={`h-full ${late ? 'bg-red-400' : 'bg-amber-400'}`}
+            />
+          </div>
+          <p className={`text-xs ${late ? 'text-red-300' : 'text-crema-200'}`}>{tip}</p>
+        </div>
+      </section>
+      <div className="space-y-3 min-w-0">
+        <div className="grid grid-cols-4 gap-1.5 text-center">
+          {[
+            ['下壶温度', s.temp.toFixed(1) + '°C'],
+            ['出液速度', s.flow.toFixed(1) + 'g/s'],
+            ['浓度 TDS', s.tds.toFixed(2) + '%'],
+            ['萃取率 EY', s.ey.toFixed(1) + '%'],
+          ].map(([label, value]) => (
+            <div key={label} className="bg-espresso-900 border border-crema-500/15 rounded-xl py-2">
+              <p className="text-[10px] text-crema-400">{label}</p>
+              <strong className="font-mono text-xs sm:text-sm">{value}</strong>
+            </div>
+          ))}
+        </div>
+        {done ? (
+          <section className={`${panel} space-y-3 text-sm`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3>{getBeanById(c.beanId).name}</h3>
+              <strong className="text-amber-300 text-lg whitespace-nowrap">
+                {s.grade} · {s.score} 分
+              </strong>
+            </div>
+            <p className="text-amber-200">{s.flavor.notes.join(' · ')}</p>
+            {s.feedback.map((t) => (
+              <p key={t} className="text-crema-300 text-xs">
+                {t}
+              </p>
+            ))}
+            <div className="grid grid-cols-2 gap-2">
+              <button disabled={saved || !s.yieldG} onClick={moka.save} className={button}>
+                {saved ? '已保存到实验室' : '保存本壶'}
+              </button>
+              <button
+                onClick={openLab}
+                className={`${button} flex justify-center gap-1 bg-amber-500 text-espresso-950`}
+              >
+                <FlaskConical size={15} />
+                摩卡壶实验
+              </button>
+            </div>
+            <button onClick={moka.reset} className={`${button} w-full`}>
+              再煮一壶
+            </button>
+          </section>
+        ) : (
+          <section className={`${panel} space-y-3`}>
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                <Flame size={16} />
+                炉火 {s.heat}%
+              </span>
+              <span className="text-crema-400">4× 模拟时间</span>
+              <button className="flex gap-1 items-center text-amber-200" onClick={guide}>
+                <BookOpen size={14} />
+                操作说明
+              </button>
+            </div>
+            <input
+              className="block w-full"
+              aria-label="摩卡壶火力"
+              type="range"
+              min={15}
+              max={100}
+              value={s.heat}
+              onChange={(e) => moka.changeHeat(+e.target.value)}
+            />
+            <div className="grid grid-cols-3 gap-2">
+              {[35, 60, 90].map((h, i) => (
+                <button
+                  key={h}
+                  onClick={() => moka.changeHeat(h)}
+                  aria-pressed={s.heat === h}
+                  className={`${button} px-1 ${s.heat === h ? 'bg-amber-500/20 text-amber-200 border-amber-400/60' : 'text-crema-300'}`}
+                >
+                  {['小火', '中火', '大火'][i]} {h}%
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={idle ? moka.start : s.yieldG > 0 ? moka.finish : moka.reset}
+                className={`${button} flex-1 bg-amber-500 text-espresso-950`}
+              >
+                {idle ? '点火加热' : s.yieldG > 0 ? '离火收杯' : '停止加热'}
+              </button>
+              {!idle && (
+                <button onClick={moka.reset} className={`${button} inline-flex items-center gap-1`}>
+                  <RotateCcw size={14} />
+                  重置
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {moka.error && (
+          <p role="alert" className="text-red-300 text-xs">
+            {moka.error}
+          </p>
+        )}
+        <fieldset disabled={!idle} className={`${panel} space-y-3 text-xs`}>
+          <div className="flex justify-between">
+            <strong>摩卡壶配方</strong>
+            <span className="text-crema-400">{idle ? '三杯份 · 点火后锁定' : '参数已锁定'}</span>
+          </div>
+          <select
+            aria-label="摩卡壶咖啡豆"
+            className="w-full rounded-lg bg-espresso-950 border border-crema-500/20 p-2"
+            value={c.beanId}
+            onChange={(e) => moka.setConfig({ ...c, beanId: e.target.value })}
+          >
+            {BEAN_PROFILES.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-2 gap-4">
+            {ranges.map(([key, label, unit, min, max, step]) => (
+              <label key={key} className="min-w-0 text-crema-300">
+                {label}
+                <span className="float-right font-mono text-crema-100">
+                  {c[key]} {unit}
+                </span>
+                <input
+                  className="w-full mt-2 disabled:opacity-50"
+                  type="range"
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={c[key]}
+                  onChange={(e) => moka.setConfig({ ...c, [key]: +e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+  );
+}

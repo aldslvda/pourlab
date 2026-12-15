@@ -1,3 +1,6 @@
+import { useMoka } from './hooks/useMoka';
+import { MokaView } from './components/moka/MokaView';
+import { MokaLab } from './components/moka/MokaLab';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   getEspressoPresetById,
@@ -51,6 +54,8 @@ export const App: React.FC = () => {
   const [mode, setMode] = useState<AppMode>('brewing');
   const [labTab, setLabTab] = useState<LabEquipmentTab>('v60');
   const [quality, setQualityState] = useState<QualityLevel>('high');
+
+  const moka = useMoka();
 
   // V60 state
   const [config, setConfig] = useState<BrewConfig>(DEFAULT_CONFIG);
@@ -131,7 +136,7 @@ export const App: React.FC = () => {
   const handleModeChange = (next: AppMode) => {
     // Remember which brewing mode the user came from when opening Lab
     if (next === 'lab') {
-      if (mode === 'espresso') setLabTab('espresso');
+      if (mode === 'espresso' || mode === 'moka') setLabTab(mode);
       else if (mode === 'brewing') setLabTab('v60');
     }
     setMode(next);
@@ -357,6 +362,8 @@ export const App: React.FC = () => {
               <PhaseGuide recipe={recipe} snapshot={snapshot} />
             </div>
           </div>
+        ) : mode === 'moka' ? (
+          <MokaView moka={moka} openLab={() => handleModeChange('lab')} guide={() => setShowGuideModal(true)} />
         ) : mode === 'espresso' && espressoSnapshot ? (
           <EspressoView
             quality={quality}
@@ -372,6 +379,11 @@ export const App: React.FC = () => {
           />
         ) : (
           <LabView
+            mokaLab={<>
+              {moka.error && <p role="alert" className="text-red-300 text-xs">{moka.error}</p>}
+              <MokaLab current={moka.current} records={moka.records} onSave={moka.save}
+                onDelete={moka.remove} onBrew={() => setMode('moka')} />
+            </>}
             labTab={labTab}
             onLabTabChange={setLabTab}
             snapshot={snapshot}
@@ -390,7 +402,7 @@ export const App: React.FC = () => {
 
       {showGuideModal && (
         <BeginnerGuideModal
-          initialTab={mode === 'espresso' || (mode === 'lab' && labTab === 'espresso') ? 'espresso' : 'v60'}
+          initialTab={mode === 'lab' ? labTab : mode === 'brewing' ? 'v60' : mode}
           onClose={handleCloseGuide}
         />
       )}

@@ -10,9 +10,10 @@ import { CoffeeBedHeatmap } from './CoffeeBedHeatmap';
 import { FlavorRadarChart } from './FlavorRadarChart';
 import { EspressoLabSection } from './EspressoLabSection';
 
-export type LabEquipmentTab = 'v60' | 'espresso';
+export type LabEquipmentTab = 'v60' | 'espresso' | 'moka';
 
 interface LabViewProps {
+  mokaLab: React.ReactNode;
   labTab: LabEquipmentTab;
   onLabTabChange: (t: LabEquipmentTab) => void;
   snapshot: SimulationSnapshot;
@@ -30,6 +31,7 @@ interface LabViewProps {
 type MobileTab = 'overview' | 'curves' | 'bed' | 'flavor' | 'compare';
 
 export const LabView: React.FC<LabViewProps> = ({
+  mokaLab,
   labTab,
   onLabTabChange,
   snapshot,
@@ -383,37 +385,41 @@ export const LabView: React.FC<LabViewProps> = ({
           <button
             type="button"
             onClick={() => onLabTabChange('v60')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition ${
               labTab === 'v60'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
             }`}
           >
-            <Coffee className="w-3.5 h-3.5" />
+            <Coffee className="w-3.5 h-3.5 hidden sm:block" />
             V60 手冲实验
           </button>
           <button
             type="button"
             onClick={() => onLabTabChange('espresso')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition ${
               labTab === 'espresso'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
             }`}
           >
-            <Flame className="w-3.5 h-3.5" />
+            <Flame className="w-3.5 h-3.5 hidden sm:block" />
             手压浓缩实验
           </button>
+          <button type="button" onClick={() => onLabTabChange('moka')}
+            className={`px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition ${
+              labTab === 'moka' ? 'bg-amber-500 text-espresso-950 shadow' : 'text-crema-300 hover:text-crema-100'
+            }`}>摩卡壶实验</button>
         </div>
 
         <span className="text-[11px] text-crema-400 px-2 hidden sm:inline">
-          {labTab === 'v60'
+          {labTab === 'moka' ? '炉火与水温 · 首滴时间 · 出液曲线 · A/B 对比' : labTab === 'v60'
             ? 'SCA 手冲控制图 · 流速与温度曲线 · 6×8 锥形粉床 · A/B 对比'
             : '意式控制图 · 压力/流速双曲线 · 58mm 粉饼剖面 · A/B 对比'}
         </span>
       </div>
 
-      {labTab === 'espresso' && espressoSnapshot ? (
+      {labTab === 'moka' ? mokaLab : labTab === 'espresso' && espressoSnapshot ? (
         <EspressoLabSection
           snapshot={espressoSnapshot}
           config={espressoConfig}

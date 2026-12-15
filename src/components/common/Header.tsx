@@ -2,7 +2,7 @@ import React from 'react';
 import { Coffee, FlaskConical, Volume2, VolumeX, Gauge, HelpCircle, Flame } from 'lucide-react';
 import type { QualityLevel } from '../../core/types';
 
-export type AppMode = 'brewing' | 'espresso' | 'lab';
+export type AppMode = 'brewing' | 'espresso' | 'moka' | 'lab';
 
 interface HeaderProps {
   mode: AppMode;
@@ -28,12 +28,12 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-7xl mx-auto px-2 sm:px-5 h-14 flex items-center justify-between gap-1 sm:gap-2">
         {/* Brand */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-900/40 shrink-0">
+          <div className="hidden min-[360px]:flex w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 items-center justify-center shadow-lg shadow-amber-900/40 shrink-0">
             <Coffee className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-espresso-950" />
           </div>
-          <div className="leading-tight">
+          <div className="leading-tight hidden lg:block">
             <div className="text-xs sm:text-sm font-bold tracking-tight text-crema-100 whitespace-nowrap">PourLab</div>
-            <div className="text-[10px] text-crema-400 hidden sm:block whitespace-nowrap">V60 物理萃取与风味实验室</div>
+            <div className="text-[10px] text-crema-400 hidden sm:block whitespace-nowrap">咖啡萃取与风味实验室</div>
           </div>
         </div>
 
@@ -42,7 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('brewing')}
-            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
               mode === 'brewing'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
@@ -55,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('espresso')}
-            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
               mode === 'espresso'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
@@ -65,10 +65,17 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="sm:hidden">意式</span>
             <span className="hidden sm:inline">手压浓缩</span>
           </button>
+          <button type="button" onClick={() => onModeChange('moka')}
+            className={`inline-flex items-center gap-1 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+              mode === 'moka' ? 'bg-amber-500 text-espresso-950 shadow' : 'text-crema-300 hover:text-crema-100'
+            }`}>
+            <svg className="hidden sm:inline" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinejoin="round"><path d="M3 5h14l-3 9 2 7H4l2-7zM6 14h8M4 5l6-3 6 3M17 6h4l-2 7"/></svg>
+            摩卡壶
+          </button>
           <button
             type="button"
             onClick={() => onModeChange('lab')}
-            className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1 px-1.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
               mode === 'lab'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'

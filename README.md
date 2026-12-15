@@ -1,8 +1,8 @@
 <div align="center">
 
-# ☕ PourLab · 手冲 & 手压浓缩咖啡物理实验室
+# ☕ PourLab · 手冲、手压浓缩与摩卡壶实验室
 
-**An Interactive V60 Pour-Over & Manual Lever Espresso Physics Simulator**
+**An Interactive V60 Pour-Over & Manual Lever Espresso & Moka Pot Simulator**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-d97706?style=for-the-badge&logo=github)](https://aldslvda.github.io/pourlab/)
 [![React](https://img.shields.io/badge/React-18-61dafb?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
@@ -43,8 +43,14 @@
   - **无底手柄（Bottomless Portafilter）可视化**：均衡萃取呈现蜂蜜般虎斑老鼠尾液柱，发生通道效应时实时喷溅飞溅；支持开启 **👁️ 58mm 粉饼透视**。
 - **3 套压力曲线参考 & 实时双曲线**：内置「经典拉杆衰减曲线 (Lever)」、「标准 9 Bar 平压」、「现代 6 Bar Turbo Shot」，实时叠加目标参考虚线、实测压力（Bar）与流速（g/s），收杯后生成意式专属杯测评分与调磨建议。
 
+### 摩卡壶 · 炉火与出液实验
+
+选择咖啡豆，调整粉量、水量、研磨度和起始水温。用中火加热，第一滴咖啡出现后转小火，接近目标液重时离火收杯。模拟时间为 4 倍速，壶身透视展示水与咖啡的流动。
+
+进入 **实验室 → 摩卡壶实验**，可以把同一款豆子的两壶咖啡叠加对比，查看火力、下壶温度、出液速度和累计出液量。参考壶由同一游戏模型生成，评分与风味仅用于模拟练习，不代表实测结果。
+
 ### 3. 独立 Web Worker 物理萃取引擎
-- **双独立 Worker 架构**：V60 粉床（`6×8` 锥形单元）与意式粉饼（`4×8` 圆柱单元）均在独立 Web Worker 线程以确定性固定步长 `dt = 0.05s` 运行。
+- **多器具 Worker 架构**：V60 粉床（`6×8` 锥形单元）与意式粉饼（`4×8` 圆柱单元）均在独立 Web Worker 线程以确定性固定步长 `dt = 0.05s` 运行。
 - **画质与物理完全解耦**：切换 **高 / 中 / 低画质** 仅调整渲染分辨率与粒子预算，**绝不改变最终萃取结果**。
 
 ### 4. 实验室深度分析 & 同豆种 A/B 对比
@@ -127,7 +133,8 @@ npm run preview
 - [ ] **V4（进行中）**：多器具扩展与进阶玩法
   - [x] **手压意式浓缩机（Flair / 拉杆机风格）**：直压控压、预浸泡、粉饼移位与通道物理、实时压力/流速曲线
   - [x] **意式浓缩实验室与 A/B 对比**：意式萃取控制图（8–11.5% TDS）、58mm 粉饼剖面热力图、IndexedDB 独立存档与全豆种意式黄金基准
-  - [ ] 更多器具：摩卡壶 / 法压壶 / AeroPress
+  - [x] 摩卡壶控火与透视、杯测、独立存档和摩卡壶 A/B 实验
+  - [ ] 更多器具：法压壶 / AeroPress
   - [ ] Three.js 3D 粉床/粉饼剖面实验室视图
   - [ ] 咖啡馆挑战与成长系统
 

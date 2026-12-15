@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 
-export type GuideTab = 'v60' | 'espresso';
+export type GuideTab = 'v60' | 'espresso' | 'moka';
 
 interface BeginnerGuideModalProps {
   initialTab?: GuideTab;
@@ -64,7 +64,7 @@ export const BeginnerGuideModal: React.FC<BeginnerGuideModalProps> = ({
           </div>
 
           {/* V60 / Espresso Guide Tabs */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-espresso-900 p-1 border border-crema-500/20">
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-espresso-900 p-1 border border-crema-500/20">
             <button
               type="button"
               onClick={() => setTab('v60')}
@@ -75,7 +75,7 @@ export const BeginnerGuideModal: React.FC<BeginnerGuideModalProps> = ({
               }`}
             >
               <Coffee className="w-3.5 h-3.5" />
-              手冲 V60 教程
+              手冲 V60
             </button>
             <button
               type="button"
@@ -87,14 +87,24 @@ export const BeginnerGuideModal: React.FC<BeginnerGuideModalProps> = ({
               }`}
             >
               <Flame className="w-3.5 h-3.5" />
-              手压意式浓缩教程
+              手压意式
             </button>
+            <button type="button" onClick={() => setTab('moka')}
+              className={`rounded-lg text-xs font-semibold ${tab === 'moka' ? 'bg-amber-500 text-espresso-950' : 'text-crema-300'}`}>摩卡壶</button>
           </div>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs text-crema-200 leading-relaxed">
-          {tab === 'v60' ? (
+        <div key={tab} className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs text-crema-200 leading-relaxed">
+          {tab === 'moka' ? (
+            <section className="space-y-4 text-sm leading-relaxed">
+              <h3 className="font-bold text-amber-300">第一壶：看出液，调火力，选好离火时机</h3>
+              <p><strong>① 中火起步。</strong>先保留默认配方，点「点火加热」。游戏时间按 4 倍速运行，壶身透视可以看到上下壶液面。</p>
+              <p><strong>② 出液后转小火。</strong>看到咖啡从中柱流出，点「小火 35%」。温度不会立刻下降，等几秒再微调，尽量保持细流。</p>
+              <p><strong>③ 接近目标就收杯。</strong>看上壶液重，接近目标时点「离火收杯」。没等到出液就停火，或持续大火煮到喷溅，都会影响得分。</p>
+              <p className="text-crema-400">在「摩卡壶实验」里查看首滴时间、温度和流速。试着只改变起始水温，看看下一壶快了多少。数值是游戏模拟，并非实测。</p>
+            </section>
+          ) : tab === 'v60' ? (
             <>
               {/* V60 Step 1 */}
               <section className="rounded-2xl bg-espresso-950/70 border border-crema-500/15 p-3.5 space-y-2">
@@ -336,7 +346,7 @@ export const BeginnerGuideModal: React.FC<BeginnerGuideModalProps> = ({
             onClick={onClose}
             className="w-full py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-espresso-950 shadow-lg shadow-amber-900/30 active:scale-[0.99] transition"
           >
-            {tab === 'espresso' ? '懂了，开始压第一杯浓缩！' : '懂了，开始冲第一杯手冲！'}
+            懂了，返回游戏
           </button>
         </div>
       </div>
