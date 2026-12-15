@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coffee, FlaskConical, Volume2, VolumeX, Gauge } from 'lucide-react';
+import { Coffee, FlaskConical, Volume2, VolumeX, Gauge, HelpCircle } from 'lucide-react';
 import type { QualityLevel } from '../../core/types';
 
 export type AppMode = 'brewing' | 'lab';
@@ -11,6 +11,7 @@ interface HeaderProps {
   onQualityChange: (q: QualityLevel) => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  onOpenGuide: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -20,10 +21,11 @@ export const Header: React.FC<HeaderProps> = ({
   onQualityChange,
   soundEnabled,
   onToggleSound,
+  onOpenGuide,
 }) => {
   return (
     <header className="sticky top-0 z-30 border-b border-crema-500/15 bg-espresso-950/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-5 h-14 flex items-center justify-between gap-1.5 sm:gap-2">
+      <div className="max-w-7xl mx-auto px-2 sm:px-5 h-14 flex items-center justify-between gap-1 sm:gap-2">
         {/* Brand */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-900/40 shrink-0">
@@ -40,7 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('brewing')}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
               mode === 'brewing'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
@@ -52,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('lab')}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
               mode === 'lab'
                 ? 'bg-amber-500 text-espresso-950 shadow'
                 : 'text-crema-300 hover:text-crema-100'
@@ -63,8 +65,19 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* Right Controls: Quality & Sound */}
+        {/* Right Controls: Help Guide, Quality & Sound */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200 text-[11px] font-medium whitespace-nowrap transition shrink-0"
+            title="新手操作说明"
+            aria-label="新手操作说明"
+          >
+            <HelpCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <span className="hidden md:inline">新手说明</span>
+          </button>
+
           <div
             className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1.5 rounded-xl bg-espresso-900 border border-crema-500/15 text-[11px] text-crema-300 whitespace-nowrap"
             title="画质等级（不影响物理模拟精度）"

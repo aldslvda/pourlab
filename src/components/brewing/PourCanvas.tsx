@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, AlertTriangle, BookOpen } from 'lucide-react';
 import type { BrewRecipe, PourInput, QualityLevel, SimulationSnapshot } from '../../core/types';
 import { V60_GEOMETRY } from '../../equipment/v60/v60';
 import { V60CanvasRenderer } from '../../rendering/canvas/V60CanvasRenderer';
@@ -12,6 +12,7 @@ interface PourCanvasProps {
   targetWaterG: number;
   onPourChange: (input: Partial<PourInput>) => void;
   onFlowRateWheel?: (delta: number) => void;
+  onOpenGuide?: () => void;
 }
 
 function fmtSec(sec: number): string {
@@ -36,6 +37,7 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
   targetWaterG,
   onPourChange,
   onFlowRateWheel,
+  onOpenGuide,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -288,12 +290,23 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
         </div>
       </div>
 
-      {/* Bottom hint */}
+      {/* Bottom idle hint & one-tap beginner guide button */}
       {snapshot.phase === 'idle' && (
-        <div className="pointer-events-none absolute bottom-12 inset-x-0 flex justify-center">
-          <div className="px-3 py-1 rounded-full bg-espresso-900/85 border border-amber-500/30 text-[11px] text-crema-200 shadow-lg">
-            PC：按住左键移动绕圈 · 滚轮调流速 ｜ 手机：长按拖动注水
+        <div className="pointer-events-none absolute bottom-12 inset-x-2 flex flex-col items-center gap-1.5">
+          <div className="px-3 py-1 rounded-full bg-espresso-900/85 border border-crema-500/25 text-[11px] text-crema-200 shadow-lg text-center">
+            <span className="hidden sm:inline">按住左键画圈注水 · 滚轮调流速</span>
+            <span className="sm:hidden">按住滤杯拖动绕圈，或长按下方橙色按钮注水</span>
           </div>
+          {onOpenGuide && (
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-[11px] font-medium text-amber-200 backdrop-blur-md shadow transition"
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>第一次玩？查看 30 秒新手操作说明</span>
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -11,6 +11,9 @@ import { BrewControls } from './components/brewing/BrewControls';
 import { PhaseGuide } from './components/brewing/PhaseGuide';
 import { LabView } from './components/laboratory/LabView';
 import { ResultModal } from './components/common/ResultModal';
+import { BeginnerGuideModal } from './components/common/BeginnerGuideModal';
+
+const GUIDE_SEEN_KEY = 'pourlab_seen_guide_v1';
 
 const DEFAULT_CONFIG: BrewConfig = {
   beanId: 'ethiopia-yirgacheffe',
@@ -30,6 +33,22 @@ export const App: React.FC = () => {
   const [savedRecords, setSavedRecords] = useState<SavedBrewRecord[]>([]);
   const [showResultModal, setShowResultModal] = useState<boolean>(false);
   const [savedCurrentRun, setSavedCurrentRun] = useState<boolean>(false);
+  const [showGuideModal, setShowGuideModal] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem(GUIDE_SEEN_KEY);
+    } catch {
+      return false;
+    }
+  });
+
+  const handleCloseGuide = () => {
+    setShowGuideModal(false);
+    try {
+      localStorage.setItem(GUIDE_SEEN_KEY, '1');
+    } catch {
+      // ignore storage errors in private mode
+    }
+  };
 
   const audioRef = useRef<BrewAudioEngine>(new BrewAudioEngine());
   const prevPhaseRef = useRef<string>('idle');
@@ -163,6 +182,7 @@ export const App: React.FC = () => {
         onQualityChange={handleQualityChange}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
+        onOpenGuide={() => setShowGuideModal(true)}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5">
@@ -178,6 +198,7 @@ export const App: React.FC = () => {
                 targetWaterG={config.targetWaterG}
                 onPourChange={setPourInput}
                 onFlowRateWheel={handleFlowRateWheel}
+                onOpenGuide={() => setShowGuideModal(true)}
               />
             </div>
 
@@ -206,6 +227,8 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+
+      {showGuideModal && <BeginnerGuideModal onClose={handleCloseGuide} />}
 
       {showResultModal && (
         <ResultModal
