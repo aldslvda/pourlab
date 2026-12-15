@@ -151,7 +151,11 @@ export const LabView: React.FC<LabViewProps> = ({
         }}
       />
 
-      <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
+        <div className="rounded-xl bg-espresso-950/70 p-2 border border-crema-500/10">
+          <div className="text-[10px] text-crema-400">{L('粉床平整度','Bed Flatness')}</div>
+          <div className="text-sm font-mono font-bold text-amber-300">{snapshot.score.bedFlatnessPct}%</div>
+        </div>
         <div className="rounded-xl bg-espresso-950/70 p-2 border border-crema-500/10">
           <div className="text-[10px] text-crema-400">{L('均匀度', 'Uniformity')}</div>
           <div className="text-sm font-mono font-bold text-emerald-300">{snapshot.score.uniformityPct}%</div>
@@ -181,6 +185,9 @@ export const LabView: React.FC<LabViewProps> = ({
         gridRows={snapshot.gridRows}
         gridCols={snapshot.gridCols}
         uniformityPct={snapshot.score.uniformityPct}
+        bedProfileMm={snapshot.bedProfileMm}
+        baseBedHeightMm={snapshot.bedHeightMm}
+        bedFlatnessPct={snapshot.score.bedFlatnessPct}
         bedAvgTempC={snapshot.bedAvgTempC}
       />
     </div>
@@ -446,7 +453,7 @@ export const LabView: React.FC<LabViewProps> = ({
           {labTab === 'moka'
             ? L('炉火与水温 · 首滴时间 · 出液曲线 · A/B 对比', 'Heat & Boiler Temp · First Drop · Flow Curves · A/B')
             : labTab === 'v60'
-              ? L('SCA 手冲控制图 · 流速与温度曲线 · 6×8 锥形粉床 · A/B 对比', 'SCA Chart · Flow & Temp Curves · 6×8 Bed · A/B')
+              ? L('SCA 手冲控制图 · 流速与温度曲线 · 6×12 锥形粉床 · A/B 对比', 'SCA Chart · Flow & Temp Curves · 6×12 Bed · A/B')
               : L('意式控制图 · 压力/流速双曲线 · 58mm 粉饼剖面 · A/B 对比', 'Espresso Chart · Pressure/Flow · 58mm Puck · A/B')}
         </span>
       </div>

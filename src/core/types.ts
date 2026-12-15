@@ -83,7 +83,7 @@ export interface PourInput {
 }
 
 export interface BedCell {
-  /** 0 = center, gridCols-1 = filter wall */
+  /** Lateral column from left wall (0) to right wall (gridCols-1); legacy saves use radial rings */
   r: number;
   /** 0 = top surface, gridRows-1 = cone tip */
   d: number;
@@ -134,6 +134,7 @@ export type ScaZone =
   | 'over-strong';
 
 export interface BrewScore {
+  bedFlatnessPct: number;
   overallScore: number;
   grade: 'S' | 'A' | 'B' | 'C' | 'D';
   scaZone: ScaZone;
@@ -145,6 +146,12 @@ export interface BrewScore {
 }
 
 export interface SimulationSnapshot {
+  bedProfileMm: number[];
+  wallGroundsLeftMm: number;
+  wallGroundsRightMm: number;
+  swirlCount: number;
+  swirlCooldownSec: number;
+  swirlAnimPhase: number;
   timeSec: number;
   phase: BrewPhase;
   isPouring: boolean;
@@ -178,6 +185,8 @@ export interface SimulationSnapshot {
 }
 
 export interface SavedBrewRecord {
+  bedFlatnessPct?: number;
+  bedProfileMm?: number[];
   id: string;
   createdAt: number;
   label: string;

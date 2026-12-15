@@ -14,6 +14,7 @@ interface BrewControlsProps {
   onConfigChange: (partial: Partial<BrewConfig>) => void;
   onSelectRecipe: (recipeId: string) => void;
   onPourChange: (input: Partial<PourInput>) => void;
+  onSwirl: () => void;
   onReset: () => void;
   onFinishNow: () => void;
 }
@@ -41,6 +42,7 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
   onConfigChange,
   onSelectRecipe,
   onPourChange,
+  onSwirl,
   onReset,
   onFinishNow,
 }) => {
@@ -114,7 +116,7 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
           <span>{L('11.0 强冲击', '11.0 High Agitation')}</span>
         </div>
 
-        <div className="flex items-center gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2 pt-1">
           <button
             type="button"
             disabled={snapshot.phase === 'completed'}
@@ -129,11 +131,18 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
             {snapshot.isPouring ? L('正在注水中…', 'Pouring…') : L('按住单手注水', 'Hold to Pour')}
           </button>
 
+          <button type="button" onClick={onSwirl}
+            disabled={snapshot.slurryWaterG <= 8 || snapshot.swirlCooldownSec > 0 || snapshot.phase === 'completed'}
+            title={L('积水超过 8g 时可轻摇，频繁摇动会拖慢滤干', 'Requires over 8g of free water. Repeated swirls slow drawdown.')}
+            className="rounded-xl border border-sky-400/30 bg-sky-950/60 py-2 text-xs text-sky-200 disabled:opacity-45">
+            🌀 {L('轻摇整平', 'Swirl')} {snapshot.swirlCount > 0 && `×${snapshot.swirlCount}`}
+            {snapshot.swirlCooldownSec > 0 && ` · ${snapshot.swirlCooldownSec.toFixed(1)}s`}
+          </button>
           {snapshot.phase !== 'idle' && snapshot.phase !== 'completed' && (
             <button
               type="button"
               onClick={onFinishNow}
-              className="py-2.5 px-3 rounded-xl text-xs font-medium bg-emerald-900/70 hover:bg-emerald-800/80 text-emerald-100 border border-emerald-500/30 flex items-center gap-1 transition"
+              className="justify-center py-2.5 px-3 rounded-xl text-xs font-medium bg-emerald-900/70 hover:bg-emerald-800/80 text-emerald-100 border border-emerald-500/30 flex items-center gap-1 transition"
               title={L('提前结束并评分', 'Finish & score now')}
             >
               <Flag className="w-3.5 h-3.5" />
@@ -144,7 +153,7 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
           <button
             type="button"
             onClick={onReset}
-            className="py-2.5 px-3 rounded-xl text-xs font-medium bg-espresso-800 hover:bg-espresso-700 text-crema-200 border border-crema-500/20 flex items-center gap-1 transition"
+            className={`${snapshot.phase === 'idle' || snapshot.phase === 'completed' ? 'col-span-2' : ''} justify-center ` + "py-2.5 px-3 rounded-xl text-xs font-medium bg-espresso-800 hover:bg-espresso-700 text-crema-200 border border-crema-500/20 flex items-center gap-1 transition"}
             title={L('重置冲煮', 'Reset brew')}
           >
             <RotateCcw className="w-3.5 h-3.5" />

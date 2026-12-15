@@ -96,7 +96,7 @@ export const App: React.FC = () => {
   const prevPhaseRef = useRef<string>('idle');
   const prevEspressoPhaseRef = useRef<string>('idle');
 
-  const { snapshot, updateConfig, setPourInput, finishNow, reset, setQuality } =
+  const { snapshot, updateConfig, setPourInput, swirl, finishNow, reset, setQuality } =
     useSimulationWorker(DEFAULT_CONFIG, quality, locale);
 
   const {
@@ -220,6 +220,8 @@ export const App: React.FC = () => {
       flavor: snapshot.flavor,
       history: snapshot.history,
       finalCells: snapshot.cells,
+      bedProfileMm: [...snapshot.bedProfileMm],
+      bedFlatnessPct: snapshot.score.bedFlatnessPct,
       gridRows: snapshot.gridRows,
       gridCols: snapshot.gridCols,
     };
@@ -368,6 +370,7 @@ export const App: React.FC = () => {
                 onSelectRecipe={handleSelectRecipe}
                 onPourChange={setPourInput}
                 onReset={handleReset}
+                onSwirl={swirl}
                 onFinishNow={finishNow}
               />
               <PhaseGuide recipe={recipe} snapshot={snapshot} />

@@ -6,6 +6,7 @@ export type WorkerCommand =
   | { type: 'init'; config: BrewConfig; quality: QualityLevel; locale?: Locale }
   | { type: 'updateConfig'; partial: Partial<BrewConfig> }
   | { type: 'setPourInput'; input: Partial<PourInput> }
+  | { type: 'swirl' }
   | { type: 'finishNow' }
   | { type: 'reset'; config?: BrewConfig }
   | { type: 'setQuality'; quality: QualityLevel }
@@ -52,6 +53,10 @@ self.onmessage = (e: MessageEvent<WorkerCommand>) => {
       break;
     case 'setPourInput':
       engine?.setPourInput(msg.input);
+      break;
+    case 'swirl':
+      engine?.swirl();
+      emitSnapshot();
       break;
     case 'finishNow':
       engine?.finishNow();

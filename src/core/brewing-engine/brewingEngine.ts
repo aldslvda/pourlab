@@ -8,7 +8,7 @@ import type {
 import { getBeanById } from '../../data/beans/beans';
 import { getRecipeById } from '../../data/recipes/recipes';
 import { V60_GEOMETRY } from '../../equipment/v60/v60';
-import { createInitialPhysicsState, stepPhysics, type PhysicsState } from '../physics-engine/physicsEngine';
+import { computeBedFlatness, triggerSwirl, createInitialPhysicsState, stepPhysics, type PhysicsState } from '../physics-engine/physicsEngine';
 import { computeFlavorProfile } from '../flavor-engine/flavorEngine';
 import { computeBrewScore } from '../scoring-engine/scoringEngine';
 import type { Locale } from '../../i18n/locale';
@@ -80,6 +80,10 @@ export class BrewingEngine {
 
   public setPourInput(input: Partial<PourInput>): void {
     this.pourInput = { ...this.pourInput, ...input };
+  }
+
+  public swirl(): void {
+    if (this.phase !== 'idle' && this.phase !== 'completed') triggerSwirl(this.physics, this.config);
   }
 
   public finishNow(): void {
@@ -224,6 +228,8 @@ export class BrewingEngine {
       doseG: this.config.doseG,
       timeSec: this.timeSec,
       targetTimeSec: recipe.targetTimeSec,
+      bedFlatnessPct: computeBedFlatness(this.physics),
+      wallGroundsMm: this.physics.wallGroundsLeftMm + this.physics.wallGroundsRightMm,
       locale: this.locale,
     });
 
@@ -260,6 +266,12 @@ export class BrewingEngine {
       drawdownRateGs: Number(this.physics.drawdownRateGs.toFixed(2)),
       slurryHeightMm: Number(this.physics.slurryHeightMm.toFixed(1)),
       maxSlurryHeightMm: V60_GEOMETRY.maxHeightMm,
+      bedProfileMm: this.physics.bedProfileMm.map(h => Number(h.toFixed(1))),
+      wallGroundsLeftMm: this.physics.wallGroundsLeftMm,
+      wallGroundsRightMm: this.physics.wallGroundsRightMm,
+      swirlCount: this.physics.swirlCount,
+      swirlCooldownSec: this.physics.swirlCooldownSec,
+      swirlAnimPhase: Math.min(1, this.physics.swirlTimerSec / 1.1),
       bedHeightMm: Number(this.physics.bedHeightMm.toFixed(1)),
       tdsPct: Number(tdsPct.toFixed(2)),
       extractionYieldPct: Number(extractionYieldPct.toFixed(1)),

@@ -12,6 +12,8 @@ export interface ScoreInputs {
   doseG: number;
   timeSec: number;
   targetTimeSec: number;
+  bedFlatnessPct: number;
+  wallGroundsMm: number;
   locale?: Locale;
 }
 
@@ -33,7 +35,7 @@ export function computeBrewScore(input: ScoreInputs): BrewScore {
     bloomWaterG,
     doseG,
     timeSec,
-    targetTimeSec,
+    targetTimeSec, bedFlatnessPct, wallGroundsMm,
     locale = 'zh',
   } = input;
   const en = locale === 'en';
@@ -44,6 +46,7 @@ export function computeBrewScore(input: ScoreInputs): BrewScore {
       grade: 'D',
       scaZone: 'under-weak',
       scaZoneLabel: en ? 'Not started' : '未开始萃取',
+      bedFlatnessPct: timeSec === 0 ? 100 : bedFlatnessPct,
       uniformityPct: 100,
       bypassPct: 0,
       bloomQualityPct: 0,
@@ -93,11 +96,11 @@ export function computeBrewScore(input: ScoreInputs): BrewScore {
 
   // Overall weighted score
   const rawScore =
-    eyScore * 0.36 +
-    tdsScore * 0.24 +
-    uniformityPct * 0.2 +
-    bloomQualityPct * 0.1 +
-    bypassScore * 0.1;
+    eyScore * 0.34 +
+    tdsScore * 0.22 +
+    uniformityPct * 0.18 + bedFlatnessPct * 0.08 +
+    bloomQualityPct * 0.09 +
+    bypassScore * 0.09;
 
   const overallScore = Math.round(Math.max(0, Math.min(100, rawScore)));
   const grade: BrewScore['grade'] =
@@ -107,6 +110,8 @@ export function computeBrewScore(input: ScoreInputs): BrewScore {
 
   // Construct actionable barista feedback
   const feedback: string[] = [];
+  if (bedFlatnessPct < 74) feedback.push(en ? 'Uneven bed: keep the stream moving and swirl gently while there is enough water.' : '粉床起伏较大，避免定点大水流，水位充足时可轻摇整平。');
+  if (wallGroundsMm > 7) feedback.push(en ? 'Grounds stuck to the filter. Rinse the inner edge gently or swirl once.' : '挂壁粉较多，可用小水流沿内圈冲回，或轻摇一次。');
   if (ey < 18) {
     feedback.push(
       en
@@ -182,6 +187,7 @@ export function computeBrewScore(input: ScoreInputs): BrewScore {
     grade,
     scaZone: zone,
     scaZoneLabel: label,
+    bedFlatnessPct,
     uniformityPct: Math.round(uniformityPct),
     bypassPct: Number(bypassPct.toFixed(1)),
     bloomQualityPct,

@@ -314,6 +314,8 @@ export class V60CanvasRenderer {
     const h = botY - topY;
     ctx.save();
 
+    const swirl = snapshot.swirlAnimPhase;
+    if (swirl > 0.01) ctx.translate(Math.sin(swirl * Math.PI * 5) * 3.5 * swirl, 0);
     // Cone clip path
     const buildConePath = () => {
       ctx.beginPath();
@@ -356,61 +358,70 @@ export class V60CanvasRenderer {
       ctx.fill();
     }
 
-    // Draw coffee grounds bed
-    const bloomSwell = snapshot.phase === 'bloom' && snapshot.waterPouredG > 5 ? 6 * (snapshot.co2RemainingPct / 100) : 0;
-    const bedGrad = ctx.createLinearGradient(cx, bedTopY - bloomSwell, cx, botY);
-    const wetTint = snapshot.waterPouredG > 2 ? 1 : 0;
-    bedGrad.addColorStop(0, wetTint ? '#5c331a' : '#7a4b2a');
-    bedGrad.addColorStop(1, wetTint ? '#2c160b' : '#4a2b17');
-    ctx.fillStyle = bedGrad;
-    ctx.beginPath();
-    ctx.moveTo(cx - topHalfW, bedTopY);
-    ctx.quadraticCurveTo(cx, bedTopY - bloomSwell * 2.2, cx + topHalfW, bedTopY);
-    ctx.lineTo(cx + topHalfW, botY);
-    ctx.lineTo(cx - topHalfW, botY);
-    ctx.closePath();
-    ctx.fill();
-
-    // Optional live X-ray extraction overlay on the cone bed
-    if (showBedXray && snapshot.cells.length > 0 && snapshot.waterPouredG > 1) {
-      const rows = snapshot.gridRows;
-      const cols = snapshot.gridCols;
-      const bedH = botY - bedTopY;
-      for (const cell of snapshot.cells) {
-        const y0 = bedTopY + (cell.d / rows) * bedH;
-        const y1 = bedTopY + ((cell.d + 1) / rows) * bedH;
-        const midFrac = 1 - (y0 + y1) * 0.5 / botY;
-        const halfWidthAtDepth = botHalfW + (topHalfW - botHalfW) * Math.max(0.15, (botY - (y0 + y1) * 0.5) / h);
-        const r0 = (cell.r / cols) * halfWidthAtDepth;
-        const r1 = ((cell.r + 1) / cols) * halfWidthAtDepth;
-
-        // Color map: blue/cool under-extracted -> emerald ideal -> amber/red over-extracted
-        const eyPct = cell.extraction * 100;
-        let fill = 'rgba(56, 189, 248, 0.35)';
-        if (eyPct >= 17 && eyPct <= 22.5) {
-          fill = 'rgba(52, 211, 153, 0.48)';
-        } else if (eyPct > 22.5) {
-          fill = 'rgba(249, 115, 22, 0.55)';
-        } else if (cell.moisture < 0.2) {
-          fill = 'rgba(148, 163, 184, 0.18)';
-        }
-        ctx.fillStyle = fill;
-        // Symmetrical left & right radial cross-section
-        ctx.fillRect(cx + r0, y0, r1 - r0 + 0.5, y1 - y0 + 0.5);
-        ctx.fillRect(cx - r1, y0, r1 - r0 + 0.5, y1 - y0 + 0.5);
-        void midFrac;
+    const profile = snapshot.bedProfileMm.length ? snapshot.bedProfileMm : Array<number>(snapshot.gridCols).fill(snapshot.bedHeightMm);
+    const n = profile.length;
+    const swell = snapshot.phase === 'bloom' && snapshot.waterPouredG > 5 ? 6 * snapshot.co2RemainingPct/100 : 0;
+    const halfWidth = (y:number) => botHalfW + (topHalfW-botHalfW)*(botY-y)/h;
+    // Shared boundaries interpolate column centers so adjacent cells have no gaps.
+    const surface = Array.from({length:n+1},(_,i)=>{
+      const x=2*i/n-1;
+      const height=(profile[Math.max(0,i-1)]+profile[Math.min(n-1,i)])/2;
+      return botY-h*Math.min(0.75,height/V60_GEOMETRY.maxHeightMm)-swell*(1-x*x);
+    });
+    const vertex=(i:number,d:number):[number,number]=>{
+      const y=surface[i]+(botY-surface[i])*d/snapshot.gridRows;
+      return [cx+(2*i/n-1)*halfWidth(y),y];
+    };
+    if(swirl>0.01) {
+      ctx.strokeStyle=`rgba(255,216,151,${swirl*0.9})`;
+      ctx.lineWidth=2;
+      for(let i=0;i<2;i++) {
+        const a=swirl*12+i*Math.PI;
+        ctx.beginPath();ctx.ellipse(cx,slurryTopY,halfWidth(slurryTopY)*0.85,5,0,a,a+2.3);ctx.stroke();
       }
     }
-
-    // Subtle ground texture speckles on High/Medium quality
-    if (quality !== 'low') {
-      ctx.fillStyle = 'rgba(24, 12, 6, 0.35)';
-      for (let i = 0; i < (quality === 'high' ? 32 : 16); i++) {
-        const px = cx + Math.sin(i * 19.3) * topHalfW * 0.55;
-        const py = bedTopY + ((i * 37.7) % Math.max(10, botY - bedTopY));
-        ctx.fillRect(px, py, 2, 2);
+    if(quality!=='low' && (snapshot.agitationLevel>0.25 || swirl>0.05)) {
+      ctx.fillStyle='#59331f';
+      for(let i=0;i<(quality==='high'?36:16);i++) {
+        const angle=i*7.7+this.animTime*(2+swirl*6);
+        const y=slurryTopY+(bedTopY-slurryTopY)*(0.5+0.48*Math.cos(angle*1.3));
+        ctx.fillRect(cx+halfWidth(y)*Math.sin(angle)*0.9,y,1.8,1.8);
       }
     }
+    for(const side of [-1,1]) {
+      const deposit=side<0?snapshot.wallGroundsLeftMm:snapshot.wallGroundsRightMm;
+      if(deposit<=0.8) continue;
+      const y=surface[side<0?0:n], end=y-h*deposit/V60_GEOMETRY.maxHeightMm;
+      ctx.strokeStyle='#59331e';ctx.lineWidth=5;
+      ctx.beginPath();ctx.moveTo(cx+side*(halfWidth(y)-2),y+1);
+      ctx.lineTo(cx+side*(halfWidth(end)-2),end);ctx.stroke();
+    }
+    const bed = new Path2D();
+    bed.moveTo(...vertex(0,0));
+    for(let i=1;i<=n;i++) bed.lineTo(...vertex(i,0));
+    bed.lineTo(cx+botHalfW,botY);bed.lineTo(cx-botHalfW,botY);bed.closePath();
+    const gradient=ctx.createLinearGradient(cx,Math.min(...surface),cx,botY);
+    gradient.addColorStop(0,snapshot.waterPouredG>2?'#854925':'#99603a');
+    gradient.addColorStop(1,'#30170c');
+    ctx.fillStyle=gradient;ctx.fill(bed);
+    ctx.save();ctx.clip(bed);
+    if(showBedXray && snapshot.waterPouredG>1) {
+      ctx.globalAlpha=0.86;
+      for(const {r,d,extraction,moisture} of snapshot.cells) {
+        const ey=extraction*100;
+        ctx.fillStyle=moisture<0.1?'#29201b':ey<16?'#0284c7':ey<18?'#14b8a6':ey<=22?'#10b981':ey<=24.5?'#f59e0b':'#ef4444';
+        ctx.beginPath();ctx.moveTo(...vertex(r,d));ctx.lineTo(...vertex(r+1,d));
+        ctx.lineTo(...vertex(r+1,d+1));ctx.lineTo(...vertex(r,d+1));ctx.closePath();ctx.fill();
+      }
+    } else if(quality!=='low') {
+      ctx.fillStyle='rgba(24,12,6,0.45)';
+      for(let i=0;i<65;i++) ctx.fillRect(cx+Math.sin(i*19.3)*topHalfW*0.55,Math.min(...surface)+(i*37.7)%(botY-Math.min(...surface)),2,2);
+    }
+    ctx.restore();
+    ctx.strokeStyle='#e1a566';ctx.lineWidth=1.5;ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(...vertex(0,0));
+    for(let i=1;i<=n;i++) ctx.lineTo(...vertex(i,0));
+    ctx.stroke();
 
     ctx.restore(); // end cone clip
 

@@ -1,6 +1,6 @@
 import type { SavedBrewRecord } from '../core/types';
 import { BEAN_PROFILES } from '../data/beans/beans';
-import { V60_GEOMETRY } from '../equipment/v60/v60';
+import { V60_GEOMETRY, heightMmForVolume } from '../equipment/v60/v60';
 
 const DB_NAME = 'pourlab-coffee-db';
 const DB_VERSION = 1;
@@ -25,13 +25,14 @@ function makeSampleCells(avgEx: number, avgTemp: number, spread: number) {
   const cells = [];
   for (let d = 0; d < V60_GEOMETRY.gridRows; d++) {
     for (let r = 0; r < V60_GEOMETRY.gridCols; r++) {
-      const radialBias = (1 - r / V60_GEOMETRY.gridCols) * spread;
+      const distance = Math.abs(2*(r+0.5)/V60_GEOMETRY.gridCols-1);
+      const radialBias = (1-distance)*spread;
       const depthBias = (1 - d / V60_GEOMETRY.gridRows) * spread * 0.5;
       cells.push({
         r,
         d,
-        moisture: 0.92 - r * 0.02,
-        tempC: Number((avgTemp - r * 0.8 - d * 0.5).toFixed(1)),
+        moisture: 0.92 - distance * 0.14,
+        tempC: Number((avgTemp - distance * 5.6 - d * 0.5).toFixed(1)),
         extraction: Math.max(0.05, Math.min(0.28, avgEx + radialBias - depthBias)),
         co2: 0.05,
         flow: 0.1,
@@ -101,6 +102,8 @@ export const BEAN_REFERENCE_RECORDS: SavedBrewRecord[] = BEAN_PROFILES.map((bean
     grade: 'S',
     scaZone: 'ideal',
     scaZoneLabel: 'SCA 黄金萃取区 (Ideal)',
+    bedProfileMm: Array(V60_GEOMETRY.gridCols).fill(heightMmForVolume(15*2.1)),
+    bedFlatnessPct: 96,
     uniformityPct: 90,
     bypassPct: 3.2,
     bloomQualityPct: 95,

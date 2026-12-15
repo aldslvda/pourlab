@@ -56,6 +56,7 @@ export function useSimulationWorker(
     [post]
   );
 
+  const swirl = useCallback(() => post({ type: 'swirl' }), [post]);
   const finishNow = useCallback(() => post({ type: 'finishNow' }), [post]);
 
   const reset = useCallback(
@@ -72,6 +73,7 @@ export function useSimulationWorker(
     snapshot,
     updateConfig,
     setPourInput,
+    swirl,
     finishNow,
     reset,
     setQuality,

@@ -285,8 +285,8 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
       {/* Left floating compact live physics telemetry */}
       <div className="pointer-events-none absolute left-3 bottom-14 hidden sm:flex flex-col gap-1.5 text-[11px] font-mono">
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">{L('粉床均温', 'Bed Temp')}</div>
-          <div className="text-crema-100 font-semibold tabular-nums">{snapshot.bedAvgTempC.toFixed(1)} °C</div>
+          <div className="text-crema-400/80">{L('粉床均温', 'Bed Temp')} · {L('平整度', 'Flatness')}</div>
+          <div className="text-crema-100 font-semibold tabular-nums">{snapshot.bedAvgTempC.toFixed(1)} °C · {snapshot.score.bedFlatnessPct}%</div>
         </div>
         <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
           <div className="text-crema-400/80">{L('实时 TDS / EY', 'Live TDS / EY')}</div>

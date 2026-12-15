@@ -18,9 +18,9 @@ export const V60_GEOMETRY = {
   bypassRadiusThreshold: 0.78,
   /** Base paper filter hydraulic resistance */
   filterResistance: 0.85,
-  /** Grid resolution for bed cellular simulation (depth layers x radial rings) */
+  /** Grid resolution for bed cellular simulation (depth layers x lateral columns) */
   gridRows: 6,
-  gridCols: 8,
+  gridCols: 12,
 } as const;
 
 /**

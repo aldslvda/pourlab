@@ -238,6 +238,7 @@ export const BeginnerGuideModal: React.FC<BeginnerGuideModalProps> = ({
                   <Sliders className="w-4 h-4 shrink-0" />
                   <span>{L('第三步：手冲调味道口诀', 'Step 3: Quick Dial-In Cheat Sheet')}</span>
                 </div>
+                <p>{L('定点大水流会冲出凹坑。积水超过 8g 时点「🌀 轻摇整平」洗回挂壁粉；频繁摇动会让滤干变慢。','A strong stationary pour digs a crater. With over 8g of free water, tap 🌀 Swirl to level the bed and rinse the walls. Repeated swirls slow drainage.')}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div className="rounded-xl bg-espresso-900/90 p-2.5 border border-crema-500/10">
                     <div className="font-semibold text-amber-300 mb-0.5">

@@ -5,6 +5,9 @@ import { useI18n, type Locale } from '../../i18n/locale';
 type HeatmapMetric = 'extraction' | 'temp' | 'moisture';
 
 interface CoffeeBedHeatmapProps {
+  bedProfileMm?: number[];
+  bedFlatnessPct?: number;
+  baseBedHeightMm?: number;
   cells: BedCell[];
   gridRows: number;
   gridCols: number;
@@ -49,6 +52,7 @@ function extractionBandLabel(cell: BedCell, locale: Locale): string {
 }
 
 export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
+  bedProfileMm, bedFlatnessPct, baseBedHeightMm,
   cells,
   gridRows,
   gridCols,
@@ -62,7 +66,8 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
   const W = 340;
   const H = 205;
   const cx = W / 2;
-  const topY = 20;
+  const lateral = gridCols >= 10;
+  const topY = lateral ? 72 : 20;
   const botY = 185;
   const coneH = botY - topY;
   const topHalfW = 132;
@@ -70,6 +75,17 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
 
   const halfWAt = (fracFromTop: number) => topHalfW - (topHalfW - botHalfW) * fracFromTop;
 
+  const base = baseBedHeightMm || (bedProfileMm?.reduce((a,b)=>a+b,0) || gridCols)/gridCols;
+  const surface = Array.from({length:gridCols+1},(_,i)=>{
+    const left=bedProfileMm?.[Math.max(0,i-1)]??base;
+    const right=bedProfileMm?.[Math.min(gridCols-1,i)]??base;
+    return Math.max(0.4, Math.min(1.45,(left+right)/(2*base)));
+  });
+  function point(i:number,d:number) {
+    const height=surface[i]*(1-d/gridRows);
+    const width=botHalfW+height*88;
+    return `${cx+(2*i/gridCols-1)*width},${botY-height*coneH}`;
+  }
   const selectedCell = selectedKey
     ? cells.find((c) => `${c.d}-${c.r}` === selectedKey) ?? null
     : null;
@@ -103,9 +119,9 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full max-w-[360px] mx-auto h-auto select-none"
-        onPointerLeave={() => setSelectedKey(null)}
+        onPointerLeave={e => { if(e.pointerType==='mouse') setSelectedKey(null); }}
       >
-        {/* Symmetrical 2D V60 cone cellular grid */}
+        {/* Left-to-right columns; old records use mirrored rings */}
         {cells.map((cell) => {
           const key = `${cell.d}-${cell.r}`;
           const isSelected = key === selectedKey;
@@ -120,6 +136,14 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
           const r1 = (cell.r + 1) / gridCols;
           const fill = colorForCell(cell, metric);
 
+          if(lateral) {
+            const {r,d}=cell;
+            return <polygon key={key} className="cursor-pointer"
+              points={[point(r,d),point(r+1,d),point(r+1,d+1),point(r,d+1)].join(' ')}
+              fill={fill} stroke={isSelected?'#fff':'#140e0b'} strokeWidth={isSelected?1.8:0.7}
+              onPointerEnter={e=>{if(e.pointerType==='mouse') setSelectedKey(key);}}
+              onClick={()=>setSelectedKey(key)} />;
+          }
           // Right half trapezoid
           const rightPts = `${cx + hw0 * r0},${y0} ${cx + hw0 * r1},${y0} ${cx + hw1 * r1},${y1} ${cx + hw1 * r0},${y1}`;
           // Left half trapezoid (mirrored)
@@ -150,7 +174,7 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
 
         {/* V60 cone outline */}
         <polygon
-          points={`${cx - topHalfW},${topY} ${cx + topHalfW},${topY} ${cx + botHalfW},${botY} ${cx - botHalfW},${botY}`}
+          points={lateral ? [...surface.map((_,i)=>point(i,0)),point(gridCols,gridRows),point(0,gridRows)].join(' ') : `${cx - topHalfW},${topY} ${cx + topHalfW},${topY} ${cx + botHalfW},${botY} ${cx - botHalfW},${botY}`}
           fill="none"
           stroke="rgba(245, 232, 212, 0.45)"
           strokeWidth={2}
@@ -168,7 +192,7 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
           className="pointer-events-none"
         />
         <text x={cx} y={13} textAnchor="middle" fill="#a89078" fontSize={9.5}>
-          {L('中心轴线 ←→ 滤纸壁', 'Center Axis ←→ Filter Wall')}
+          {lateral ? L('左滤纸壁 ← 中心 → 右滤纸壁','Left Wall ← Center → Right Wall') : L('中心轴线 ←→ 滤纸壁', 'Center Axis ←→ Filter Wall')}
         </text>
         <text x={cx} y={H - 4} textAnchor="middle" fill="#a89078" fontSize={9.5}>
           {L('底部滤孔出口', 'Bottom Orifice')}
@@ -180,9 +204,10 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
         {selectedCell ? (
           <>
             <span className="text-crema-300">
+              {lateral && <>{Math.abs(selectedCell.r+0.5-gridCols/2)<1 ? L('中心','Center') : selectedCell.r<gridCols/2 ? L('左侧','Left') : L('右侧','Right')} · </>}
               {L('第', 'Layer')} <strong className="font-mono text-crema-100">{selectedCell.d + 1}</strong>{' '}
-              {L('层 · 距中心第', '· Ring')}{' '}
-              <strong className="font-mono text-crema-100">{selectedCell.r + 1}</strong> {L('圈', '')}
+              {lateral ? L('层 · 第','· Column') : L('层 · 距中心第', '· Ring')}{' '}
+              <strong className="font-mono text-crema-100">{selectedCell.r + 1}</strong> {L(lateral?'列':'圈', '')}
               <span className="ml-1.5 text-amber-300">({extractionBandLabel(selectedCell, locale)})</span>
             </span>
             <span className="font-mono tabular-nums text-crema-200 flex items-center gap-2.5">
@@ -252,7 +277,7 @@ export const CoffeeBedHeatmap: React.FC<CoffeeBedHeatmapProps> = ({
           </div>
         )}
         <div className="font-mono text-emerald-300 shrink-0">
-          {L('均匀度', 'Uniformity')} {uniformityPct}%
+          {L('均匀度', 'Uniformity')} {uniformityPct}%{bedFlatnessPct !== undefined && ` · ${L('平整度','Flatness')} ${bedFlatnessPct}%`}
         </div>
       </div>
     </div>
