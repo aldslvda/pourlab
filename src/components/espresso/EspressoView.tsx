@@ -65,9 +65,9 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
   const ratio = (config.targetYieldG / Math.max(1, config.doseG)).toFixed(1);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-4 items-start">
       {/* Left/Top: Interactive Lever Espresso Machine Canvas */}
-      <div className="lg:col-span-7 xl:col-span-8">
+      <div className="lg:col-span-7 xl:col-span-8 min-w-0">
         <EspressoCanvas
           snapshot={snapshot}
           preset={preset}
@@ -79,28 +79,28 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
       </div>
 
       {/* Right/Bottom: Pressure Lever Control, Curve & Parameters */}
-      <div className="lg:col-span-5 xl:col-span-4 space-y-3">
+      <div className="lg:col-span-5 xl:col-span-4 min-w-0 space-y-2.5 sm:space-y-3">
         {/* 4 Live KPI boxes */}
-        <div className="grid grid-cols-4 gap-2">
-          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-2 text-center">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">{L('压力', 'Pressure')}</div>
             <div className="text-sm font-mono font-bold text-amber-300 tabular-nums">
               {snapshot.actualPressureBar.toFixed(1)}b
             </div>
           </div>
-          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-2 text-center">
+          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">{L('液重', 'Yield')}</div>
             <div className="text-sm font-mono font-bold text-crema-100 tabular-nums">
               {snapshot.yieldG.toFixed(1)}g
             </div>
           </div>
-          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-2 text-center">
+          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">TDS</div>
             <div className="text-sm font-mono font-bold text-emerald-300 tabular-nums">
               {snapshot.tdsPct.toFixed(1)}%
             </div>
           </div>
-          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-2 text-center">
+          <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">{L('萃取率', 'EY %')}</div>
             <div className="text-sm font-mono font-bold text-sky-300 tabular-nums">
               {snapshot.extractionYieldPct.toFixed(1)}%
@@ -109,7 +109,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
         </div>
 
         {/* Manual Pressure Lever Slider + Quick Pressure Buttons */}
-        <div className="rounded-2xl bg-espresso-900/85 border border-crema-500/20 p-3.5 space-y-2.5">
+        <div className="rounded-2xl bg-espresso-900/85 border border-crema-500/20 p-3 sm:p-3.5 space-y-2 sm:space-y-2.5">
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-crema-200">
               <Gauge className="w-3.5 h-3.5 text-amber-400" />
@@ -145,7 +145,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                   type="button"
                   disabled={snapshot.phase === 'completed'}
                   onClick={() => onPressureChange(btn.bar)}
-                  className={`py-2 px-1 rounded-xl text-[11px] font-semibold border transition disabled:opacity-40 ${
+                  className={`py-1.5 sm:py-2 px-1 rounded-xl text-[11px] font-semibold border transition disabled:opacity-40 ${
                     isActive
                       ? btn.activeClass
                       : 'bg-espresso-950/80 text-crema-300 border-crema-500/15 hover:bg-espresso-800'
@@ -162,7 +162,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
               <button
                 type="button"
                 onClick={onFinishNow}
-                className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-900/75 hover:bg-emerald-800 text-emerald-100 border border-emerald-500/35 flex items-center justify-center gap-1.5 transition"
+                className="flex-1 py-1.5 sm:py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-900/75 hover:bg-emerald-800 text-emerald-100 border border-emerald-500/35 flex items-center justify-center gap-1.5 transition"
               >
                 <Flag className="w-3.5 h-3.5" />
                 {L('收杯并杯测评分', 'Finish & Cup Shot')}
@@ -173,7 +173,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
               onClick={onReset}
               className={`${
                 snapshot.phase !== 'idle' && snapshot.phase !== 'completed' ? '' : 'flex-1'
-              } py-2 px-3 rounded-xl text-xs font-medium bg-espresso-800 hover:bg-espresso-700 text-crema-200 border border-crema-500/20 flex items-center justify-center gap-1.5 transition`}
+              } py-1.5 sm:py-2 px-3 rounded-xl text-xs font-medium bg-espresso-800 hover:bg-espresso-700 text-crema-200 border border-crema-500/20 flex items-center justify-center gap-1.5 transition`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {L('重置粉饼', 'Reset Puck')}

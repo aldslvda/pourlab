@@ -333,7 +333,7 @@ export const App: React.FC = () => {
   const espressoBean = getBeanDisplay(getBeanById(espressoConfig.beanId), locale);
 
   return (
-    <div className="min-h-screen bg-espresso-950 text-crema-100 flex flex-col">
+    <div className="min-h-screen bg-espresso-950 text-crema-100 flex flex-col overflow-x-clip">
       <Header
         mode={mode}
         onModeChange={handleModeChange}
@@ -347,7 +347,7 @@ export const App: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5">
         {mode === 'brewing' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-7 xl:col-span-8">
+            <div className="lg:col-span-7 xl:col-span-8 min-w-0">
               <PourCanvas
                 snapshot={snapshot}
                 recipe={recipe}
@@ -360,7 +360,7 @@ export const App: React.FC = () => {
               />
             </div>
 
-            <div className="lg:col-span-5 xl:col-span-4 space-y-3">
+            <div className="lg:col-span-5 xl:col-span-4 min-w-0 space-y-3">
               <BrewControls
                 config={config}
                 snapshot={snapshot}

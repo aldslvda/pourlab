@@ -16,6 +16,7 @@ export interface EspressoRenderOpts {
   showPuckXray: boolean;
   targetYieldG: number;
   isDraggingLever: boolean;
+  pullLabel?: string;
 }
 
 /**
@@ -56,23 +57,23 @@ export class EspressoCanvasRenderer {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    const compact = width < 440;
-    const cx = width * 0.44;
-    const scaleY = height * 0.83;
-    const cupBotY = scaleY - 10;
-    const cupH = Math.min(height * 0.21, 96);
+    const compact = width < 440 || height < 390;
+    const cx = width * (compact ? 0.48 : 0.44);
+    const scaleY = compact ? height - 34 : height * 0.83;
+    const cupBotY = scaleY - (compact ? 8 : 10);
+    const cupH = compact ? Math.min(height * 0.22, 58) : Math.min(height * 0.21, 96);
     const cupTopY = cupBotY - cupH;
 
-    const pfY = cupTopY - (compact ? 42 : 52);
-    const pfHalfW = Math.min(width * 0.145, 56);
-    const cylH = Math.min(height * 0.22, 100);
+    const pfY = cupTopY - (compact ? 28 : 52);
+    const pfHalfW = compact ? Math.min(width * 0.125, 44) : Math.min(width * 0.145, 56);
+    const cylH = compact ? Math.max(54, Math.min(height * 0.23, 66)) : Math.min(height * 0.22, 100);
     const cylTopY = pfY - cylH;
 
     // 1. Draw Lever Machine Stand Frame (rear upright column & base)
     this.drawMachineFrame(ctx, cx, cylTopY, pfY, scaleY, pfHalfW, compact);
 
     // 2. Draw Pivoting Lever Arm & Walnut Handle (right side)
-    this.drawLeverArm(ctx, cx, cylTopY, pfHalfW, width, snapshot, opts.isDraggingLever, compact);
+    this.drawLeverArm(ctx, cx, cylTopY, pfHalfW, width, snapshot, opts.isDraggingLever, compact, opts.pullLabel);
 
     // 3. Draw Digital Scale at bottom
     this.drawScale(ctx, cx, scaleY, Math.min(width * 0.58, 220), snapshot, opts.targetYieldG);
@@ -87,9 +88,9 @@ export class EspressoCanvasRenderer {
     this.drawBrewHeadAndPortafilter(ctx, cx, cylTopY, pfY, pfHalfW, snapshot, opts.targetYieldG, opts.showPuckXray);
 
     // 7. Draw Analog Pressure Gauge (0 - 12 Bar) mounted upper-left
-    const gaugeR = compact ? 34 : 44;
-    const gaugeX = Math.max(gaugeR + 14, cx - pfHalfW - (compact ? 44 : 68));
-    const gaugeY = cylTopY + cylH * 0.28;
+    const gaugeR = compact ? 30 : 44;
+    const gaugeX = Math.max(gaugeR + 10, cx - pfHalfW - (compact ? 42 : 68));
+    const gaugeY = Math.max(gaugeR + 10, cylTopY + cylH * 0.28);
     this.drawPressureGauge(ctx, gaugeX, gaugeY, gaugeR, snapshot);
 
     // 8. Draw spray/steam particles
@@ -106,7 +107,8 @@ export class EspressoCanvasRenderer {
     compact: boolean
   ): void {
     ctx.save();
-    const postX = cx - pfHalfW - (compact ? 22 : 34);
+    const postX = cx - pfHalfW - (compact ? 20 : 34);
+    const pivotOffset = compact ? 20 : 28;
     // Heavy matte-black steel base plate under scale
     ctx.fillStyle = '#1d1714';
     ctx.strokeStyle = 'rgba(212,180,140,0.16)';
@@ -123,8 +125,8 @@ export class EspressoCanvasRenderer {
     ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(postX, scaleY + 18);
-    ctx.lineTo(postX, cylTopY - 12);
-    ctx.quadraticCurveTo(postX, cylTopY - 28, cx, cylTopY - 28);
+    ctx.lineTo(postX, cylTopY - (compact ? 8 : 12));
+    ctx.quadraticCurveTo(postX, cylTopY - pivotOffset, cx, cylTopY - pivotOffset);
     ctx.stroke();
 
     // Subtle metallic edge highlight
@@ -132,7 +134,7 @@ export class EspressoCanvasRenderer {
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(postX + 4, scaleY + 12);
-    ctx.lineTo(postX + 4, cylTopY - 12);
+    ctx.lineTo(postX + 4, cylTopY - (compact ? 8 : 12));
     ctx.stroke();
 
     // Group head collar supporting the portafilter
@@ -149,15 +151,21 @@ export class EspressoCanvasRenderer {
     canvasW: number,
     snapshot: EspressoSnapshot,
     isDragging: boolean,
-    compact: boolean
+    compact: boolean,
+    pullLabel?: string
   ): void {
     ctx.save();
     const pivotX = cx;
-    const pivotY = cylTopY - 28;
+    const pivotOffset = compact ? 20 : 28;
+    const pivotY = cylTopY - pivotOffset;
     const barFrac = Math.max(0, Math.min(1, snapshot.actualPressureBar / 11));
-    // Lever sweeps from -42 deg (upright, 0 bar) to +32 deg (pressed down, 11 bar)
-    const angle = (-42 + barFrac * 74) * (Math.PI / 180);
-    const armLen = Math.min(canvasW - pivotX - (compact ? 26 : 44), compact ? 115 : 165);
+    const armLen = Math.min(canvasW - pivotX - (compact ? 24 : 44), compact ? 88 : 165);
+    // Reserve clearance for the pulsing halo on short canvases.
+    const maxRise = Math.max(12, pivotY - 24);
+    const minAngleRad = -Math.asin(Math.min(0.95, maxRise / Math.max(40, armLen)));
+    const startRad = Math.max((compact ? -20 : -36) * (Math.PI / 180), minAngleRad);
+    const endRad = (compact ? 30 : 32) * (Math.PI / 180);
+    const angle = startRad + barFrac * (endRad - startRad);
     const endX = pivotX + Math.cos(angle) * armLen;
     const endY = pivotY + Math.sin(angle) * armLen;
 
@@ -166,7 +174,7 @@ export class EspressoCanvasRenderer {
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.arc(pivotX, pivotY, armLen * 0.88, -42 * (Math.PI / 180), 32 * (Math.PI / 180));
+    ctx.arc(pivotX, pivotY, armLen * 0.88, startRad, endRad);
     ctx.stroke();
     ctx.setLineDash([]);
 
@@ -232,7 +240,7 @@ export class EspressoCanvasRenderer {
         ctx.fillStyle = '#fde68a';
         ctx.font = '600 10px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('下拉压杆', endX, endY - 18);
+        ctx.fillText(`↓ ${pullLabel || '下拉压杆'}`, endX, endY + 24);
       }
     }
 
@@ -536,11 +544,11 @@ export class EspressoCanvasRenderer {
 
     // Digital readout at bottom of dial
     ctx.fillStyle = '#faf6f0';
-    ctx.font = `700 ${r < 38 ? 10 : 11}px monospace`;
-    ctx.fillText(`${snapshot.actualPressureBar.toFixed(1)}`, gx, gy + r * 0.52);
+    ctx.font = `700 ${r < 38 ? 9.5 : 11}px monospace`;
+    ctx.fillText(`${snapshot.actualPressureBar.toFixed(1)}`, gx, gy + r * (r < 38 ? 0.42 : 0.46));
     ctx.fillStyle = '#a89078';
-    ctx.font = '600 8px sans-serif';
-    ctx.fillText('BAR', gx, gy + r * 0.76);
+    ctx.font = `600 ${r < 38 ? 7 : 8}px sans-serif`;
+    ctx.fillText('BAR', gx, gy + r * (r < 38 ? 0.78 : 0.76));
     ctx.restore();
   }
 
