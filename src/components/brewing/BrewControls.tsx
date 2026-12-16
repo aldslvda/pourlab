@@ -1,3 +1,4 @@
+import type { DifficultyLevel } from '../../core/types';
 import React, { useEffect, useState } from 'react';
 import { Coffee, Droplets, Flame, RotateCcw, Flag, Sliders, ChevronDown, ChevronUp } from 'lucide-react';
 import type { BrewConfig, PourInput, SimulationSnapshot } from '../../core/types';
@@ -7,6 +8,7 @@ import { useI18n, type Locale } from '../../i18n/locale';
 import { getBeanDisplay, localizeRecipe } from '../../i18n/dataLocale';
 
 interface BrewControlsProps {
+  difficulty: DifficultyLevel;
   config: BrewConfig;
   snapshot: SimulationSnapshot;
   flowRateGs: number;
@@ -35,6 +37,7 @@ function grindLabel(microns: number, locale: Locale): string {
 }
 
 export const BrewControls: React.FC<BrewControlsProps> = ({
+  difficulty,
   config,
   snapshot,
   flowRateGs,
@@ -47,6 +50,9 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
   onFinishNow,
 }) => {
   const { locale, L } = useI18n();
+  const isDone = snapshot.phase === 'completed';
+  const blind = difficulty === 'high' && !isDone;
+  const hideExtraction = difficulty !== 'low' && !isDone;
   const locked = snapshot.phase !== 'idle';
   const [paramsExpanded, setParamsExpanded] = useState(true);
   const bean = getBeanDisplay(getBeanById(config.beanId), locale);
@@ -63,25 +69,25 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
         <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2.5 py-2 text-center">
           <div className="text-[10px] text-crema-400">{L('已注水', 'Water')}</div>
           <div className="text-sm font-mono font-bold text-amber-300 tabular-nums">
-            {snapshot.waterPouredG.toFixed(0)}g
+            {blind ? '--' : `${snapshot.waterPouredG.toFixed(0)}g`}
           </div>
         </div>
         <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2.5 py-2 text-center">
           <div className="text-[10px] text-crema-400">{L('咖啡液', 'Yield')}</div>
           <div className="text-sm font-mono font-bold text-crema-100 tabular-nums">
-            {snapshot.beverageWeightG.toFixed(0)}g
+            {blind ? '--' : `${snapshot.beverageWeightG.toFixed(0)}g`}
           </div>
         </div>
         <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2.5 py-2 text-center">
           <div className="text-[10px] text-crema-400">TDS</div>
           <div className="text-sm font-mono font-bold text-emerald-300 tabular-nums">
-            {snapshot.tdsPct.toFixed(2)}%
+            {hideExtraction ? '--' : `${snapshot.tdsPct.toFixed(2)}%`}
           </div>
         </div>
         <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2.5 py-2 text-center">
           <div className="text-[10px] text-crema-400">{L('萃取率 EY', 'EY %')}</div>
           <div className="text-sm font-mono font-bold text-sky-300 tabular-nums">
-            {snapshot.extractionYieldPct.toFixed(1)}%
+            {hideExtraction ? '--' : `${snapshot.extractionYieldPct.toFixed(1)}%`}
           </div>
         </div>
       </div>
@@ -94,7 +100,7 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
             {L('注水流速控制', 'Pour Flow Rate')}
           </label>
           <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
-            {flowRateGs.toFixed(1)} g/s
+            {difficulty === 'high' ? '--' : `${flowRateGs.toFixed(1)} g/s`}
           </span>
         </div>
         <input
@@ -110,11 +116,13 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
           }}
           className="w-full h-2 rounded-lg cursor-pointer"
         />
-        <div className="flex justify-between text-[10px] text-crema-400">
-          <span>{L('2.0 细流', '2.0 Gentle')}</span>
-          <span>{L('5.5 均衡', '5.5 Balanced')}</span>
-          <span>{L('11.0 强冲击', '11.0 High Agitation')}</span>
-        </div>
+        {difficulty !== 'high' && (
+          <div className="flex justify-between text-[10px] text-crema-400">
+            <span>{L('2.0 细流', '2.0 Gentle')}</span>
+            <span>{L('5.5 均衡', '5.5 Balanced')}</span>
+            <span>{L('11.0 强冲击', '11.0 High Agitation')}</span>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button
@@ -266,8 +274,8 @@ export const BrewControls: React.FC<BrewControlsProps> = ({
                     {L('研磨度', 'Grind Size')}
                   </span>
                   <span className="font-mono text-crema-100 tabular-nums">
-                    {config.grindMicrons} µm ·{' '}
-                    <span className="text-crema-400">{grindLabel(config.grindMicrons, locale)}</span>
+                    {config.grindMicrons} µm
+                    {difficulty === 'low' && <span className="text-crema-400"> · {grindLabel(config.grindMicrons, locale)}</span>}
                   </span>
                 </div>
                 <input

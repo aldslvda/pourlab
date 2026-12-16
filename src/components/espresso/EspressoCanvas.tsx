@@ -1,3 +1,4 @@
+import type { DifficultyLevel } from '../../core/types';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Eye, EyeOff, Gauge } from 'lucide-react';
 import type { EspressoProfilePreset, EspressoSnapshot } from '../../core/espresso-engine/espressoEngine';
@@ -6,6 +7,7 @@ import { useI18n } from '../../i18n/locale';
 import { EspressoCanvasRenderer } from '../../rendering/canvas/EspressoCanvasRenderer';
 
 interface EspressoCanvasProps {
+  difficulty: DifficultyLevel;
   snapshot: EspressoSnapshot;
   preset: EspressoProfilePreset;
   quality: QualityLevel;
@@ -22,6 +24,7 @@ const PHASE_BADGE: Record<EspressoSnapshot['phase'], { style: string }> = {
 };
 
 export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
+  difficulty,
   snapshot,
   preset,
   quality,
@@ -29,6 +32,8 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
   onPressureChange,
   onOpenGuide,
 }) => {
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<EspressoCanvasRenderer>(new EspressoCanvasRenderer());
@@ -76,8 +81,10 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
       ctx.save();
       ctx.scale(dpr, dpr);
       rendererRef.current.render(ctx, rect.width, rect.height, snapshotRef.current, qualityRef.current, dt, {
-        showPuckXray: xrayRef.current,
+        showPuckXray: difficultyRef.current === 'low' && xrayRef.current,
+        hideScaleWeight: difficultyRef.current === 'high' && snapshotRef.current.phase !== 'completed',
         targetYieldG: targetYieldRef.current,
+        minimalGauge: difficultyRef.current === 'high',
         isDraggingLever: draggingRef.current,
         pullLabel: pullLabelRef.current,
       });
@@ -135,26 +142,30 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
             <Gauge className="w-3 h-3" />
             {badgeText}
           </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full text-[11px] font-mono bg-espresso-900/90 text-amber-200 border border-amber-500/30 shrink-0">
-            <span className="hidden sm:inline">{preset.name.split(' ')[0]} ·</span>
-            {L('浸润', 'Wet')} {snapshot.puckSaturationPct}%
-          </span>
+          {(difficulty !== 'high' || snapshot.phase === 'completed') && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-full text-[11px] font-mono bg-espresso-900/90 text-amber-200 border border-amber-500/30 shrink-0">
+              <span className="hidden sm:inline">{preset.name.split(' ')[0]} ·</span>
+              {L('浸润', 'Wet')} {snapshot.puckSaturationPct}%
+            </span>
+          )}
         </div>
-        <button
-          type="button"
-          aria-pressed={showPuckXray}
-          aria-label={L('粉饼透视', 'Puck X-Ray')}
-          onClick={() => setShowPuckXray((v) => !v)}
-          className={`shrink-0 inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-medium border transition ${
-            showPuckXray
-              ? 'bg-emerald-900/80 text-emerald-200 border-emerald-400/50'
-              : 'bg-espresso-900/75 text-crema-300 border-crema-500/20 hover:bg-espresso-800'
-          }`}
-          title={L('切换 58mm 粉饼实时透视', 'Toggle live 58mm puck X-ray')}
-        >
-          {showPuckXray ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">{L('粉饼透视', 'Puck X-Ray')}</span>
-        </button>
+        {difficulty === 'low' && (
+          <button
+            type="button"
+            aria-pressed={showPuckXray}
+            aria-label={L('粉饼透视', 'Puck X-Ray')}
+            onClick={() => setShowPuckXray((v) => !v)}
+            className={`shrink-0 inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-medium border transition ${
+              showPuckXray
+                ? 'bg-emerald-900/80 text-emerald-200 border-emerald-400/50'
+                : 'bg-espresso-900/75 text-crema-300 border-crema-500/20 hover:bg-espresso-800'
+            }`}
+            title={L('切换 58mm 粉饼实时透视', 'Toggle live 58mm puck X-ray')}
+          >
+            {showPuckXray ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{L('粉饼透视', 'Puck X-Ray')}</span>
+          </button>
+        )}
       </div>
 
       <div ref={containerRef} className="relative w-full h-[35vh] min-h-[255px] sm:h-[44vh] lg:h-[calc(100vh-204px)] lg:min-h-[450px]">
@@ -168,34 +179,38 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
         />
         {/* Desktop Left Floating Telemetry */}
         <div className="pointer-events-none absolute left-3 bottom-12 hidden sm:flex flex-col gap-1.5 text-[11px] font-mono">
-          <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-            <div className="text-crema-400/80">{L('压力 / 流速', 'Pressure / Flow')}</div>
-            <div className="text-amber-300 font-semibold tabular-nums">
-              {snapshot.actualPressureBar.toFixed(1)} Bar · {snapshot.flowRateGs.toFixed(2)} g/s
+          {difficulty !== 'high' && (
+            <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
+              <div className="text-crema-400/80">{L('压力 / 流速', 'Pressure / Flow')}</div>
+              <div className="text-amber-300 font-semibold tabular-nums">
+                {snapshot.actualPressureBar.toFixed(1)} Bar · {snapshot.flowRateGs.toFixed(2)} g/s
+              </div>
             </div>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-            <div className="text-crema-400/80">{L('意式 TDS / EY', 'Espresso TDS / EY')}</div>
-            <div className="text-emerald-300 font-semibold tabular-nums">
-              {snapshot.tdsPct.toFixed(2)}% / {snapshot.extractionYieldPct.toFixed(1)}%
+          )}
+          {difficulty === 'low' && (<>
+            <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
+              <div className="text-crema-400/80">{L('意式 TDS / EY', 'Espresso TDS / EY')}</div>
+              <div className="text-emerald-300 font-semibold tabular-nums">
+                {snapshot.tdsPct.toFixed(2)}% / {snapshot.extractionYieldPct.toFixed(1)}%
+              </div>
             </div>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-            <div className="text-crema-400/80">{L('油脂 Crema / 通道', 'Crema / Channeling')}</div>
-            <div className="text-sky-300 font-semibold tabular-nums">
-              {snapshot.cremaMm.toFixed(1)} mm · {snapshot.channelingPct}%
+            <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
+              <div className="text-crema-400/80">{L('油脂 Crema / 通道', 'Crema / Channeling')}</div>
+              <div className="text-sky-300 font-semibold tabular-nums">
+                {snapshot.cremaMm.toFixed(1)} mm · {snapshot.channelingPct}%
+              </div>
             </div>
-          </div>
+          </>)}
         </div>
       </div>
 
       <div className="px-2.5 sm:px-3 py-1.5 border-t border-crema-500/15 bg-espresso-950/90 flex flex-wrap items-center justify-between gap-1.5 min-w-0 min-h-[34px] text-[11px] text-crema-300">
-        {snapshot.isChoking ? (
+        {difficulty === 'low' && snapshot.isChoking ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-950/90 text-orange-200 border border-orange-500/40">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             {L('研磨过细接近堵粉，重置后请调粗研磨', 'Choking! Reset and grind coarser')}
           </span>
-        ) : snapshot.channelingPct > 22 ? (
+        ) : difficulty === 'low' && snapshot.channelingPct > 22 ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/90 text-red-200 border border-red-500/40">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             {L(`通道效应偏高 (${snapshot.channelingPct}%) · 尝试平稳降压`, `Channeling (${snapshot.channelingPct}%) · Ease pressure smoothly`)}
@@ -212,6 +227,10 @@ export const EspressoCanvas: React.FC<EspressoCanvasProps> = ({
           </>
         ) : snapshot.phase === 'completed' ? (
           <span className="min-w-0 flex-1 truncate">{preset.name} · {L('萃取已完成，可重置粉饼再试', 'Shot finished — reset puck to pull again')}</span>
+        ) : difficulty !== 'low' ? (
+          <span>{difficulty === 'high'
+            ? L('盲冲模式 · 凭压杆手感、无底出液与杯中液面控压', 'Blind Pro · Judge by lever feel, stream and cup fill')
+            : L('进阶模式 · 观察压力表与无底手柄出液状态', 'Barista · Watch the gauge and bottomless extraction')}</span>
         ) : (
           <span className="min-w-0 flex-1 truncate" title={preset.tip}>{preset.tip}</span>
         )}

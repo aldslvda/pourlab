@@ -1,3 +1,5 @@
+import { getDifficultyBadge } from '../common/DifficultyBar';
+import type { DifficultyLevel } from '../../core/types';
 import React from 'react';
 import { Award, FlaskConical, RotateCcw, Save, X } from 'lucide-react';
 import type { EspressoSnapshot } from '../../core/espresso-engine/espressoEngine';
@@ -5,6 +7,7 @@ import { useI18n } from '../../i18n/locale';
 import { FlavorRadarChart } from '../laboratory/FlavorRadarChart';
 
 interface EspressoResultModalProps {
+  difficulty: DifficultyLevel;
   snapshot: EspressoSnapshot;
   beanName: string;
   saved: boolean;
@@ -23,6 +26,7 @@ const GRADE_STYLE: Record<EspressoSnapshot['score']['grade'], string> = {
 };
 
 export const EspressoResultModal: React.FC<EspressoResultModalProps> = ({
+  difficulty,
   snapshot,
   beanName,
   saved,
@@ -32,6 +36,7 @@ export const EspressoResultModal: React.FC<EspressoResultModalProps> = ({
   onClose,
 }) => {
   const { L } = useI18n();
+  const badge = getDifficultyBadge(difficulty, L);
   const { score, flavor } = snapshot;
 
   return (
@@ -65,9 +70,10 @@ export const EspressoResultModal: React.FC<EspressoResultModalProps> = ({
               </span>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs text-amber-300 font-medium">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-300 font-medium">
                 <Award className="w-3.5 h-3.5" />
                 <span>{L('手压意式浓缩杯测', 'Lever Espresso Cupping')}</span>
+                {difficulty !== 'low' && <span className={badge.className}>{badge.label}</span>}
               </div>
               <h2 className="text-base font-bold text-crema-100 truncate">{beanName}</h2>
               <p className="text-xs text-crema-400">{score.styleLabel}</p>

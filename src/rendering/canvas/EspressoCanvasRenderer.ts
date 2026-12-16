@@ -17,6 +17,8 @@ export interface EspressoRenderOpts {
   targetYieldG: number;
   isDraggingLever: boolean;
   pullLabel?: string;
+  minimalGauge?: boolean;
+  hideScaleWeight?: boolean;
 }
 
 /**
@@ -76,7 +78,7 @@ export class EspressoCanvasRenderer {
     this.drawLeverArm(ctx, cx, cylTopY, pfHalfW, width, snapshot, opts.isDraggingLever, compact, opts.pullLabel);
 
     // 3. Draw Digital Scale at bottom
-    this.drawScale(ctx, cx, scaleY, Math.min(width * 0.58, 220), snapshot, opts.targetYieldG);
+    this.drawScale(ctx, cx, scaleY, Math.min(width * 0.58, 220), snapshot, opts.targetYieldG, opts.hideScaleWeight);
 
     // 4. Draw Espresso Glass Cup + Espresso Body + Golden Crema
     this.drawEspressoCup(ctx, cx, cupTopY, cupBotY, pfHalfW * 0.78, snapshot, opts.targetYieldG);
@@ -91,7 +93,7 @@ export class EspressoCanvasRenderer {
     const gaugeR = compact ? 30 : 44;
     const gaugeX = Math.max(gaugeR + 10, cx - pfHalfW - (compact ? 42 : 68));
     const gaugeY = Math.max(gaugeR + 10, cylTopY + cylH * 0.28);
-    this.drawPressureGauge(ctx, gaugeX, gaugeY, gaugeR, snapshot);
+    this.drawPressureGauge(ctx, gaugeX, gaugeY, gaugeR, snapshot, opts.minimalGauge);
 
     // 8. Draw spray/steam particles
     this.updateAndDrawParticles(ctx, dt);
@@ -485,7 +487,8 @@ export class EspressoCanvasRenderer {
     gx: number,
     gy: number,
     r: number,
-    snapshot: EspressoSnapshot
+    snapshot: EspressoSnapshot,
+    minimalGauge = false
   ): void {
     ctx.save();
     // Gauge dial face
@@ -510,9 +513,11 @@ export class EspressoCanvasRenderer {
       ctx.stroke();
     };
     drawArc(0, 12, 'rgba(212,180,140,0.12)');
-    drawArc(1.5, 3.5, 'rgba(251, 191, 36, 0.65)');
-    drawArc(7.5, 9.5, 'rgba(52, 211, 153, 0.85)');
-    drawArc(9.8, 12, 'rgba(248, 113, 113, 0.85)');
+    if (!minimalGauge) {
+      drawArc(1.5, 3.5, 'rgba(251, 191, 36, 0.65)');
+      drawArc(7.5, 9.5, 'rgba(52, 211, 153, 0.85)');
+      drawArc(9.8, 12, 'rgba(248, 113, 113, 0.85)');
+    }
 
     // Major ticks (0, 3, 6, 9, 12)
     ctx.fillStyle = '#a89078';
@@ -528,7 +533,7 @@ export class EspressoCanvasRenderer {
 
     // Sweeping needle
     const na = angleForBar(snapshot.actualPressureBar);
-    ctx.strokeStyle = snapshot.actualPressureBar > 9.8 ? '#f87171' : '#fbbf24';
+    ctx.strokeStyle = !minimalGauge && snapshot.actualPressureBar > 9.8 ? '#f87171' : '#fbbf24';
     ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -545,7 +550,7 @@ export class EspressoCanvasRenderer {
     // Digital readout at bottom of dial
     ctx.fillStyle = '#faf6f0';
     ctx.font = `700 ${r < 38 ? 9.5 : 11}px monospace`;
-    ctx.fillText(`${snapshot.actualPressureBar.toFixed(1)}`, gx, gy + r * (r < 38 ? 0.42 : 0.46));
+    if (!minimalGauge) ctx.fillText(`${snapshot.actualPressureBar.toFixed(1)}`, gx, gy + r * (r < 38 ? 0.42 : 0.46));
     ctx.fillStyle = '#a89078';
     ctx.font = `600 ${r < 38 ? 7 : 8}px sans-serif`;
     ctx.fillText('BAR', gx, gy + r * (r < 38 ? 0.78 : 0.76));
@@ -558,7 +563,8 @@ export class EspressoCanvasRenderer {
     y: number,
     w: number,
     snapshot: EspressoSnapshot,
-    targetYieldG: number
+    targetYieldG: number,
+    hideScaleWeight = false
   ): void {
     const h = 24;
     ctx.save();
@@ -579,9 +585,9 @@ export class EspressoCanvasRenderer {
     ctx.textAlign = 'left';
     ctx.fillText(`${snapshot.timeSec.toFixed(1)}s`, cx - w / 2 + 10, y + h / 2);
 
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = hideScaleWeight ? '#786554' : '#fbbf24';
     ctx.textAlign = 'right';
-    ctx.fillText(`${snapshot.yieldG.toFixed(1)}g / ${targetYieldG}g`, cx + w / 2 - 10, y + h / 2);
+    ctx.fillText(hideScaleWeight ? '•••' : `${snapshot.yieldG.toFixed(1)}g / ${targetYieldG}g`, cx + w / 2 - 10, y + h / 2);
     ctx.restore();
   }
 

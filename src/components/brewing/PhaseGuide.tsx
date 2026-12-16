@@ -1,9 +1,11 @@
+import type { DifficultyLevel } from '../../core/types';
 import React from 'react';
 import { CheckCircle2, Circle, Clock } from 'lucide-react';
 import type { BrewRecipe, SimulationSnapshot } from '../../core/types';
 import { useI18n } from '../../i18n/locale';
 
 interface PhaseGuideProps {
+  difficulty: DifficultyLevel;
   recipe: BrewRecipe;
   snapshot: SimulationSnapshot;
 }
@@ -14,8 +16,16 @@ function fmtTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-export const PhaseGuide: React.FC<PhaseGuideProps> = ({ recipe, snapshot }) => {
+export const PhaseGuide: React.FC<PhaseGuideProps> = ({ difficulty, recipe, snapshot }) => {
   const { L } = useI18n();
+  if (difficulty === 'high' && snapshot.phase !== 'completed') {
+    return (
+      <div className="rounded-2xl bg-espresso-900/80 border border-crema-500/15 p-3.5 text-xs">
+        <strong className="text-rose-200">{L('高难度盲冲 · 配方步骤已隐藏', 'Blind Pro · Recipe Steps Hidden')}</strong>
+        <p className="mt-1 text-crema-300">{L('凭滤杯液面、粉床状态与计时器完成冲煮，结束后揭晓全部萃取数据。', 'Watch the slurry, coffee bed and timer. Full data appears after brewing.')}</p>
+      </div>
+    );
+  }
   const activeStepIndex = recipe.steps.findIndex(
     (s, idx) =>
       snapshot.timeSec >= s.startSec &&
@@ -39,7 +49,7 @@ export const PhaseGuide: React.FC<PhaseGuideProps> = ({ recipe, snapshot }) => {
       </div>
 
       {/* Active step highlight tip */}
-      {activeStep && (
+      {difficulty !== 'medium' && activeStep && (
         <div className="mb-2.5 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-100 leading-relaxed">
           <span className="font-semibold text-amber-300 mr-1.5">{activeStep.label}:</span>
           {activeStep.tip}

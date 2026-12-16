@@ -1,3 +1,4 @@
+export type DifficultyLevel = 'low' | 'medium' | 'high';
 export type QualityLevel = 'high' | 'medium' | 'low';
 
 export type BrewPhase = 'idle' | 'bloom' | 'pouring' | 'drawdown' | 'completed';

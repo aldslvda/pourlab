@@ -1,9 +1,12 @@
+import { getDifficultyBadge } from '../common/DifficultyBar';
+import type { DifficultyLevel } from '../../core/types';
 import React from 'react';
 import { Award, FlaskConical, RotateCcw, Save, X } from 'lucide-react';
 import type { SimulationSnapshot } from '../../core/types';
 import { useI18n } from '../../i18n/locale';
 
 interface ResultModalProps {
+  difficulty: DifficultyLevel;
   snapshot: SimulationSnapshot;
   beanName: string;
   saved: boolean;
@@ -22,6 +25,7 @@ const GRADE_STYLE: Record<SimulationSnapshot['score']['grade'], string> = {
 };
 
 export const ResultModal: React.FC<ResultModalProps> = ({
+  difficulty,
   snapshot,
   beanName,
   saved,
@@ -31,6 +35,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
   onClose,
 }) => {
   const { L } = useI18n();
+  const badge = getDifficultyBadge(difficulty, L);
   const { score, flavor } = snapshot;
 
   return (
@@ -58,9 +63,10 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               </span>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs text-amber-300 font-medium">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-300 font-medium">
                 <Award className="w-3.5 h-3.5" />
                 <span>{L('冲煮杯测报告', 'V60 Cupping Report')}</span>
+                {difficulty !== 'low' && <span className={badge.className}>{badge.label}</span>}
               </div>
               <h2 className="text-base font-bold text-crema-100 truncate">{beanName}</h2>
               <p className="text-xs text-crema-400">{score.scaZoneLabel}</p>

@@ -3,11 +3,12 @@ import type { EspressoPoint, EspressoProfilePreset } from '../../core/espresso-e
 import { useI18n } from '../../i18n/locale';
 
 interface EspressoCurveChartProps {
+  hideGuide?: boolean;
   history: EspressoPoint[];
   preset: EspressoProfilePreset;
 }
 
-export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history, preset }) => {
+export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history, preset, hideGuide }) => {
   const { L } = useI18n();
   const W = 380;
   const H = 155;
@@ -46,9 +47,11 @@ export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history,
         <span className="font-semibold text-crema-200">
           {L('实时压力 & 流速曲线', 'Live Pressure & Flow Curve')}
         </span>
-        <span className="text-[10px] text-crema-400">
-          {L('虚线 = 推荐压杆曲线', 'Dashed = Target Profile')}
-        </span>
+        {!hideGuide && (
+          <span className="text-[10px] text-crema-400">
+            {L('虚线 = 推荐压杆曲线', 'Dashed = Target Profile')}
+          </span>
+        )}
       </div>
 
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
@@ -86,13 +89,15 @@ export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history,
         ))}
 
         {/* Target guide pressure curve */}
-        <path
-          d={guidePath}
-          fill="none"
-          stroke="rgba(251, 191, 36, 0.35)"
-          strokeWidth={1.8}
-          strokeDasharray="5 4"
-        />
+        {!hideGuide && (
+          <path
+            d={guidePath}
+            fill="none"
+            stroke="rgba(251, 191, 36, 0.35)"
+            strokeWidth={1.8}
+            strokeDasharray="5 4"
+          />
+        )}
 
         {/* Actual flow curve */}
         {history.length > 1 && (
@@ -112,10 +117,12 @@ export const EspressoCurveChart: React.FC<EspressoCurveChartProps> = ({ history,
         <span className="flex items-center gap-1">
           <i className="w-3 h-0.5 bg-sky-400 inline-block" /> {L('流速 (g/s)', 'Flow (g/s)')}
         </span>
-        <span className="flex items-center gap-1">
-          <i className="w-3 h-0.5 border-b border-dashed border-amber-300/60 inline-block" />{' '}
-          {L('目标压感参考', 'Target Guide')}
-        </span>
+        {!hideGuide && (
+          <span className="flex items-center gap-1">
+            <i className="w-3 h-0.5 border-b border-dashed border-amber-300/60 inline-block" />{' '}
+            {L('目标压感参考', 'Target Guide')}
+          </span>
+        )}
       </div>
     </div>
   );

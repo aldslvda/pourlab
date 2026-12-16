@@ -7,18 +7,21 @@ type MokaPotProps = {
   fill: number
   flow: number
   sputtering: boolean
+  upperOnly?: boolean
   cutaway: boolean
   quality?: QualityLevel
 }
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
-export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway, quality = 'high' }: MokaPotProps) {
+export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway, upperOnly = false, quality = 'high' }: MokaPotProps) {
   const prefix = useId().replace(/:/g, '')
   const id = (key: string) => `${prefix}-${key}`
   const paint = (key: string) => `url(#${id(key)})`
   const metal = paint('metal')
   const hot = clamp(heat / 100)
+  const plume = sputtering && !cutaway && !upperOnly
+  const steamDuration = plume ? '0.65s' : '2.4s'
   const steam = clamp((temp - 68) / 30)
   const level = 182 - 76 * clamp(fill)
   const water = 228 + 41 * clamp(fill)
@@ -97,12 +100,12 @@ export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway, quality =
       <circle cx="117" cy="225" r="8" fill="#aa763b" stroke="#493324" />
       <circle cx="116" cy="224" r="5" fill="#efca88" /><circle cx="115" cy="224" r="2" fill="#3f2b19" />
 
-      {!cutaway && <g transform="translate(184 137) rotate(30)" opacity=".67">
+      {!cutaway && !upperOnly && <g transform="translate(184 137) rotate(30)" opacity=".67">
         <ellipse rx="13" ry="18" stroke="#ebe7df" strokeWidth="2" fill="#55524e" />
         <path d="M0 -17C-11 1 11 -1 0 17" stroke="#dedbd4" strokeWidth="2" />
       </g>}
       {cutaway && <>
-        <path d="M115 95H253L233 182H135ZM139 207H229L249 278H119Z" stroke={metal} strokeWidth="6" />
+        <path d="M139 207H229L249 278H119Z" stroke={metal} strokeWidth="6" />
         <g clipPath={paint('boiler')}>
           <rect x="118" y="207" width="132" height="72" fill={paint('interior')} />
           <rect x="118" y={water} width="132" height="52" fill={paint('water')} />
@@ -118,6 +121,9 @@ export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway, quality =
           <path d="M152 207H216V219H152Z" fill="#522609" stroke="#a46636" strokeWidth="2" />
           <path d="M153 211H216M157 216H214" stroke="#c08852" strokeDasharray="1 5" />
         </g>
+      </>}
+      {(cutaway || upperOnly) && <>
+        <path d="M115 95H253L233 182H135Z" stroke={metal} strokeWidth="6" />
         <g clipPath={paint('collector')}>
           <rect x="114" y="94" width="140" height="90" fill={paint('interior')} />
           <path d="M163 183L173 163L177 113H191L195 163L205 183Z" fill={metal} stroke="#2d2721" />
@@ -150,9 +156,9 @@ export function MokaPot({ heat, temp, fill, flow, sputtering, cutaway, quality =
       <ellipse cx="184" cy="53" rx="24" ry="5" fill="#54514d" />
       <path d="M163 33Q161 26 168 25H200Q207 26 205 33L198 53Q184 57 170 53Z" fill={paint('bakelite')} stroke="#73695f" />
       <path d="M168 30H199M169 35L174 48" stroke="#94897b" strokeWidth="2" opacity=".6" />
-      {steam > 0 && [0, 1, 2].map(i => <path key={i} d={`M${55 + 9 * i} 61q-9 -9 0 -18t0 -18`} stroke="#fff3da" strokeWidth={3 + i}>
-        <animate attributeName="opacity" values={`0;${steam * .55};0`} dur="2.4s" begin={`${-.8 * i}s`} repeatCount="indefinite" />
-        <animateTransform attributeName="transform" type="translate" values="0 5;-10 -22" dur="2.4s" begin={`${-.8 * i}s`} repeatCount="indefinite" />
+      {steam > 0 && [0, 1, 2].map(i => <path key={i} d={`M${55 + 9 * i} 61q-9 -9 0 -18t0 -18`} stroke="#fff3da" strokeWidth={(plume ? 5 : 3) + i}>
+        <animate attributeName="opacity" values={`0;${steam * (plume ? .95 : .55)};0`} dur={steamDuration} begin={`${-.8 * i}s`} repeatCount="indefinite" />
+        <animateTransform attributeName="transform" type="translate" values="0 5;-10 -22" dur={steamDuration} begin={`${-.8 * i}s`} repeatCount="indefinite" />
       </path>)}
     </svg>
   )

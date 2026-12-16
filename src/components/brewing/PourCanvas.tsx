@@ -1,3 +1,4 @@
+import type { DifficultyLevel } from '../../core/types';
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, AlertTriangle, BookOpen } from 'lucide-react';
 import type { BrewRecipe, PourInput, QualityLevel, SimulationSnapshot } from '../../core/types';
@@ -6,6 +7,7 @@ import { useI18n } from '../../i18n/locale';
 import { V60CanvasRenderer } from '../../rendering/canvas/V60CanvasRenderer';
 
 interface PourCanvasProps {
+  difficulty: DifficultyLevel;
   snapshot: SimulationSnapshot;
   recipe: BrewRecipe;
   quality: QualityLevel;
@@ -31,6 +33,7 @@ const PHASE_LABELS: Record<SimulationSnapshot['phase'], { text: string; color: s
 };
 
 export const PourCanvas: React.FC<PourCanvasProps> = ({
+  difficulty,
   snapshot,
   recipe,
   quality,
@@ -40,6 +43,8 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
   onFlowRateWheel,
   onOpenGuide,
 }) => {
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<V60CanvasRenderer>(new V60CanvasRenderer());
@@ -103,7 +108,8 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
         pointerCanvasX: pointerMetaRef.current.canvasX,
         pointerCanvasY: pointerMetaRef.current.canvasY,
         pointerActive: pointerMetaRef.current.active,
-        showBedXray: xrayRef.current,
+        showBedXray: difficultyRef.current === 'low' && xrayRef.current,
+        hideScaleWeight: difficultyRef.current === 'high' && snapshotRef.current.phase !== 'completed',
         targetWaterG: targetWaterRef.current,
       });
       ctx.restore();
@@ -193,7 +199,9 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
   const phaseInfo = PHASE_LABELS[snapshot.phase];
   const phaseText =
     snapshot.phase === 'idle'
-      ? L('准备就绪 · 按住画布开始注水', 'Ready · Hold canvas to pour')
+      ? difficulty === 'high'
+        ? L('盲冲模式 · 按住画布开始注水', 'Blind Pro · Hold canvas to pour')
+        : L('准备就绪 · 按住画布开始注水', 'Ready · Hold canvas to pour')
       : snapshot.phase === 'bloom'
         ? L('闷蒸排气 Bloom', 'Blooming')
         : snapshot.phase === 'pouring'
@@ -239,7 +247,7 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
               {phaseText}
             </span>
 
-            {activeStep && snapshot.phase !== 'completed' && (
+            {difficulty !== 'high' && activeStep && snapshot.phase !== 'completed' && (
               <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-mono bg-espresso-950/80 text-amber-200 border border-amber-500/35 backdrop-blur-md">
                 <span>
                   {activeStepIdx + 1}/{recipe.steps.length} · {activeStep.label}
@@ -252,13 +260,13 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
             )}
           </div>
 
-          {activeStep && snapshot.phase !== 'idle' && snapshot.phase !== 'completed' && (
+          {difficulty === 'low' && activeStep && snapshot.phase !== 'idle' && snapshot.phase !== 'completed' && (
             <div className="px-2.5 py-1 rounded-xl bg-espresso-950/75 border border-crema-500/20 text-[11px] text-crema-200 backdrop-blur-md leading-snug lg:hidden">
               {activeStep.tip}
             </div>
           )}
 
-          {isBypassing && (
+          {difficulty === 'low' && isBypassing && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-red-950/90 text-red-200 border border-red-500/40 backdrop-blur-md w-fit">
               <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
               {L('水流贴近滤纸壁，正在产生旁路水', 'Pouring on paper wall — filter bypass!')}
@@ -267,39 +275,45 @@ export const PourCanvas: React.FC<PourCanvasProps> = ({
         </div>
 
         {/* Top Right: Live X-ray bed toggle */}
-        <button
-          type="button"
-          onClick={() => setShowBedXray((v) => !v)}
-          className={`pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border backdrop-blur-md transition ${
-            showBedXray
-              ? 'bg-emerald-900/80 text-emerald-200 border-emerald-400/50'
-              : 'bg-espresso-900/75 text-crema-300 border-crema-500/20 hover:bg-espresso-800'
-          }`}
-          title={L('切换粉床实时萃取透视', 'Toggle live bed extraction X-ray')}
-        >
-          {showBedXray ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">{L('粉床透视', 'Bed X-Ray')}</span>
-        </button>
+        {difficulty === 'low' && (
+          <button
+            type="button"
+            onClick={() => setShowBedXray((v) => !v)}
+            className={`pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border backdrop-blur-md transition ${
+              showBedXray
+                ? 'bg-emerald-900/80 text-emerald-200 border-emerald-400/50'
+                : 'bg-espresso-900/75 text-crema-300 border-crema-500/20 hover:bg-espresso-800'
+            }`}
+            title={L('切换粉床实时萃取透视', 'Toggle live bed extraction X-ray')}
+          >
+            {showBedXray ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{L('粉床透视', 'Bed X-Ray')}</span>
+          </button>
+        )}
       </div>
 
       {/* Left floating compact live physics telemetry */}
       <div className="pointer-events-none absolute left-3 bottom-14 hidden sm:flex flex-col gap-1.5 text-[11px] font-mono">
-        <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">{L('粉床均温', 'Bed Temp')} · {L('平整度', 'Flatness')}</div>
-          <div className="text-crema-100 font-semibold tabular-nums">{snapshot.bedAvgTempC.toFixed(1)} °C · {snapshot.score.bedFlatnessPct}%</div>
-        </div>
-        <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">{L('实时 TDS / EY', 'Live TDS / EY')}</div>
-          <div className="text-amber-300 font-semibold tabular-nums">
-            {snapshot.tdsPct.toFixed(2)}% / {snapshot.extractionYieldPct.toFixed(1)}%
+        {difficulty === 'low' && (<>
+          <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
+            <div className="text-crema-400/80">{L('粉床均温', 'Bed Temp')} · {L('平整度', 'Flatness')}</div>
+            <div className="text-crema-100 font-semibold tabular-nums">{snapshot.bedAvgTempC.toFixed(1)} °C · {snapshot.score.bedFlatnessPct}%</div>
           </div>
-        </div>
-        <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
-          <div className="text-crema-400/80">{L('流速 (注 / 滤)', 'Flow (In / Out)')}</div>
-          <div className="text-sky-300 font-semibold tabular-nums">
-            {snapshot.pourRateGs.toFixed(1)} / {snapshot.drawdownRateGs.toFixed(1)} g/s
+          <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
+            <div className="text-crema-400/80">{L('实时 TDS / EY', 'Live TDS / EY')}</div>
+            <div className="text-amber-300 font-semibold tabular-nums">
+              {snapshot.tdsPct.toFixed(2)}% / {snapshot.extractionYieldPct.toFixed(1)}%
+            </div>
           </div>
-        </div>
+        </>)}
+        {difficulty !== 'high' && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-espresso-950/75 border border-crema-500/15 backdrop-blur-sm">
+            <div className="text-crema-400/80">{L('流速 (注 / 滤)', 'Flow (In / Out)')}</div>
+            <div className="text-sky-300 font-semibold tabular-nums">
+              {snapshot.pourRateGs.toFixed(1)} / {snapshot.drawdownRateGs.toFixed(1)} g/s
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom idle hint & one-tap beginner guide button */}

@@ -1,3 +1,4 @@
+import type { DifficultyLevel } from '../../core/types';
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, Coffee, Flag, Flame, Gauge, RotateCcw, Sliders } from 'lucide-react';
 import {
@@ -15,6 +16,7 @@ import { EspressoCanvas } from './EspressoCanvas';
 import { EspressoCurveChart } from './EspressoCurveChart';
 
 interface EspressoViewProps {
+  difficulty: DifficultyLevel;
   quality: QualityLevel;
   config: EspressoConfig;
   snapshot: EspressoSnapshot;
@@ -41,6 +43,7 @@ function espressoGrindHint(microns: number, locale: Locale): string {
 }
 
 export const EspressoView: React.FC<EspressoViewProps> = ({
+  difficulty,
   quality,
   config,
   snapshot,
@@ -61,6 +64,9 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
 
   const preset = localizeEspressoPreset(getEspressoPresetById(config.presetId), locale);
   const bean = getBeanDisplay(getBeanById(config.beanId), locale);
+  const isDone = snapshot.phase === 'completed';
+  const blind = difficulty === 'high' && !isDone;
+  const hideExtraction = difficulty !== 'low' && !isDone;
   const locked = snapshot.phase !== 'idle';
   const ratio = (config.targetYieldG / Math.max(1, config.doseG)).toFixed(1);
 
@@ -69,6 +75,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
       {/* Left/Top: Interactive Lever Espresso Machine Canvas */}
       <div className="lg:col-span-7 xl:col-span-8 min-w-0">
         <EspressoCanvas
+          difficulty={difficulty}
           snapshot={snapshot}
           preset={preset}
           quality={quality}
@@ -85,25 +92,25 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
           <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">{L('压力', 'Pressure')}</div>
             <div className="text-sm font-mono font-bold text-amber-300 tabular-nums">
-              {snapshot.actualPressureBar.toFixed(1)}b
+              {blind ? '--' : `${snapshot.actualPressureBar.toFixed(1)}b`}
             </div>
           </div>
           <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">{L('液重', 'Yield')}</div>
             <div className="text-sm font-mono font-bold text-crema-100 tabular-nums">
-              {snapshot.yieldG.toFixed(1)}g
+              {blind ? '--' : `${snapshot.yieldG.toFixed(1)}g`}
             </div>
           </div>
           <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">TDS</div>
             <div className="text-sm font-mono font-bold text-emerald-300 tabular-nums">
-              {snapshot.tdsPct.toFixed(1)}%
+              {hideExtraction ? '--' : `${snapshot.tdsPct.toFixed(1)}%`}
             </div>
           </div>
           <div className="rounded-xl bg-espresso-900/90 border border-crema-500/15 px-2 py-1.5 sm:py-2 text-center">
             <div className="text-[10px] text-crema-400">{L('萃取率', 'EY %')}</div>
             <div className="text-sm font-mono font-bold text-sky-300 tabular-nums">
-              {snapshot.extractionYieldPct.toFixed(1)}%
+              {hideExtraction ? '--' : `${snapshot.extractionYieldPct.toFixed(1)}%`}
             </div>
           </div>
         </div>
@@ -116,7 +123,7 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
               {L('手压拉杆压力控制', 'Manual Lever Pressure')}
             </label>
             <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
-              {sliderBar.toFixed(1)} Bar
+              {difficulty === 'high' ? '--' : `${sliderBar.toFixed(1)} Bar`}
             </span>
           </div>
 
@@ -131,31 +138,33 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
             className="w-full h-2 rounded-lg cursor-pointer disabled:opacity-40"
           />
 
-          <div className="grid grid-cols-4 gap-1.5">
-            {[
-              { label: L('0 泄压', '0 Vent'), bar: 0, activeClass: 'bg-espresso-700 text-crema-100 border-crema-400/50' },
-              { label: L('2.5 预浸', '2.5 Pre'), bar: 2.5, activeClass: 'bg-amber-600/35 text-amber-200 border-amber-400/60' },
-              { label: L('6 尾段', '6 Taper'), bar: 6, activeClass: 'bg-sky-600/35 text-sky-200 border-sky-400/60' },
-              { label: '9 Bar', bar: 9, activeClass: 'bg-emerald-600/35 text-emerald-200 border-emerald-400/60' },
-            ].map((btn) => {
-              const isActive = Math.abs(sliderBar - btn.bar) < 0.3 && snapshot.phase !== 'completed';
-              return (
-                <button
-                  key={btn.bar}
-                  type="button"
-                  disabled={snapshot.phase === 'completed'}
-                  onClick={() => onPressureChange(btn.bar)}
-                  className={`py-1.5 sm:py-2 px-1 rounded-xl text-[11px] font-semibold border transition disabled:opacity-40 ${
-                    isActive
-                      ? btn.activeClass
-                      : 'bg-espresso-950/80 text-crema-300 border-crema-500/15 hover:bg-espresso-800'
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              );
-            })}
-          </div>
+          {difficulty !== 'high' && (
+            <div className="grid grid-cols-4 gap-1.5">
+              {[
+                { label: L('0 泄压', '0 Vent'), bar: 0, activeClass: 'bg-espresso-700 text-crema-100 border-crema-400/50' },
+                { label: L('2.5 预浸', '2.5 Pre'), bar: 2.5, activeClass: 'bg-amber-600/35 text-amber-200 border-amber-400/60' },
+                { label: L('6 尾段', '6 Taper'), bar: 6, activeClass: 'bg-sky-600/35 text-sky-200 border-sky-400/60' },
+                { label: '9 Bar', bar: 9, activeClass: 'bg-emerald-600/35 text-emerald-200 border-emerald-400/60' },
+              ].map((btn) => {
+                const isActive = Math.abs(sliderBar - btn.bar) < 0.3 && snapshot.phase !== 'completed';
+                return (
+                  <button
+                    key={btn.bar}
+                    type="button"
+                    disabled={snapshot.phase === 'completed'}
+                    onClick={() => onPressureChange(btn.bar)}
+                    className={`py-1.5 sm:py-2 px-1 rounded-xl text-[11px] font-semibold border transition disabled:opacity-40 ${
+                      isActive
+                        ? btn.activeClass
+                        : 'bg-espresso-950/80 text-crema-300 border-crema-500/15 hover:bg-espresso-800'
+                    }`}
+                  >
+                    {btn.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-0.5">
             {snapshot.phase !== 'idle' && snapshot.phase !== 'completed' && (
@@ -182,7 +191,14 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
         </div>
 
         {/* Real-time Pressure & Flow Chart */}
-        <EspressoCurveChart history={snapshot.history} preset={preset} />
+        {blind ? (
+          <div className="rounded-2xl bg-espresso-900/80 border border-crema-500/15 p-3.5 text-xs">
+            <strong className="text-rose-200">{L('高难度盲冲 · 实时曲线已隐藏', 'Blind Pro · Live Curves Hidden')}</strong>
+            <p className="mt-1 text-crema-300">{L('收杯后将揭晓完整压力与流速曲线。', 'Full pressure and flow curves appear after the shot.')}</p>
+          </div>
+        ) : (
+          <EspressoCurveChart history={snapshot.history} preset={preset} hideGuide={difficulty !== 'low'} />
+        )}
 
         {/* Collapsible Espresso Bean, Preset & Dial-in Parameters */}
         <div className="rounded-2xl bg-espresso-900/80 border border-crema-500/15 p-3.5 space-y-3">
@@ -250,9 +266,11 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                 </div>
               </div>
 
-              <p className="text-[11px] text-amber-100/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-2 leading-relaxed">
-                {preset.tip}
-              </p>
+              {difficulty === 'low' && (
+                <p className="text-[11px] text-amber-100/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-2 leading-relaxed">
+                  {preset.tip}
+                </p>
+              )}
 
               <div className="space-y-2.5">
                 <div>
@@ -262,8 +280,8 @@ export const EspressoView: React.FC<EspressoViewProps> = ({
                       {L('意式研磨度', 'Espresso Grind')}
                     </span>
                     <span className="font-mono text-crema-100 tabular-nums">
-                      {config.grindMicrons} µm ·{' '}
-                      <span className="text-crema-400">{espressoGrindHint(config.grindMicrons, locale)}</span>
+                      {config.grindMicrons} µm
+                      {difficulty === 'low' && <span className="text-crema-400"> · {espressoGrindHint(config.grindMicrons, locale)}</span>}
                     </span>
                   </div>
                   <input

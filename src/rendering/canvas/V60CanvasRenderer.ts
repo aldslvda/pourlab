@@ -22,6 +22,7 @@ export interface CanvasOverlayOptions {
   /** Show subtle live thermal/extraction tint inside the cone bed */
   showBedXray: boolean;
   targetWaterG: number;
+  hideScaleWeight?: boolean;
 }
 
 /**
@@ -76,7 +77,7 @@ export class V60CanvasRenderer {
     const coneBotHalfW = coneTopHalfW * 0.17;
 
     // 1. Draw digital coffee scale at bottom
-    this.drawScale(ctx, centerX, scaleY, Math.min(width * 0.68, 260), snapshot, opts.targetWaterG);
+    this.drawScale(ctx, centerX, scaleY, Math.min(width * 0.68, 260), snapshot, opts.targetWaterG, opts.hideScaleWeight);
 
     // 2. Draw glass server & rising amber coffee liquid
     this.drawServer(ctx, centerX, serverTopY, serverBottomY, coneTopHalfW * 0.72, snapshot, opts.targetWaterG);
@@ -121,7 +122,8 @@ export class V60CanvasRenderer {
     y: number,
     w: number,
     snapshot: SimulationSnapshot,
-    targetWaterG: number
+    targetWaterG: number,
+    hideScaleWeight = false
   ): void {
     const h = 26;
     ctx.save();
@@ -155,9 +157,9 @@ export class V60CanvasRenderer {
     ctx.textAlign = 'left';
     ctx.fillText(timeStr, cx - w / 2 + 12, y + h / 2);
 
-    ctx.fillStyle = '#fbbf24';
+    ctx.fillStyle = hideScaleWeight ? '#786554' : '#fbbf24';
     ctx.textAlign = 'right';
-    ctx.fillText(`${snapshot.waterPouredG.toFixed(1)}g / ${targetWaterG}g`, cx + w / 2 - 12, y + h / 2);
+    ctx.fillText(hideScaleWeight ? '•••' : `${snapshot.waterPouredG.toFixed(1)}g / ${targetWaterG}g`, cx + w / 2 - 12, y + h / 2);
     ctx.restore();
   }
 

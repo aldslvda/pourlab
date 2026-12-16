@@ -1,3 +1,5 @@
+import { getDifficultyBadge } from '../common/DifficultyBar';
+import type { DifficultyLevel } from '../../core/types';
 import { useEffect, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Flame, RotateCcw, Eye, FlaskConical } from 'lucide-react';
 import { target } from '../../core/moka';
@@ -13,17 +15,20 @@ const button =
   'rounded-xl border border-crema-500/20 px-3 py-2.5 text-xs font-semibold hover:brightness-125 disabled:opacity-50';
 
 export function MokaView({
+  difficulty,
   moka,
   quality,
   openLab,
   guide,
 }: {
+  difficulty: DifficultyLevel;
   moka: ReturnType<typeof useMoka>;
   quality: QualityLevel;
   openLab: () => void;
   guide: () => void;
 }) {
   const { locale, L } = useI18n();
+  const badge = getDifficultyBadge(difficulty, L);
   const [cut, setCut] = useState(true);
   const s = moka.current,
     c = s.config,
@@ -37,6 +42,7 @@ export function MokaView({
     setParamsExpanded(idle);
   }, [idle]);
 
+  const full = done || difficulty === 'low';
   const saved = moka.records.some((r) => r.id === s.id);
   const beanDisp = getBeanDisplay(getBeanById(c.beanId), locale);
 
@@ -84,14 +90,16 @@ export function MokaView({
               {phases[s.phase]} <span className="font-mono text-amber-300 ml-1">{s.time.toFixed(1)} s</span>
             </h2>
           </div>
-          <button
-            aria-pressed={cut}
-            onClick={() => setCut(!cut)}
-            className={`${button} inline-flex items-center gap-1 ${cut ? 'bg-amber-500/15 text-amber-200' : ''}`}
-          >
-            <Eye size={14} />
-            {L('壶身透视', 'Cutaway')}
-          </button>
+          {difficulty === 'low' && (
+            <button
+              aria-pressed={cut}
+              onClick={() => setCut(!cut)}
+              className={`${button} inline-flex items-center gap-1 ${cut ? 'bg-amber-500/15 text-amber-200' : ''}`}
+            >
+              <Eye size={14} />
+              {L('壶身透视', 'Cutaway')}
+            </button>
+          )}
         </div>
         <div className="h-[30svh] min-h-[190px] lg:h-[min(55vh,510px)]">
           <MokaPot
@@ -100,33 +108,39 @@ export function MokaView({
             flow={s.flow}
             fill={Math.min(1, fraction)}
             sputtering={late}
-            cutaway={cut}
+            cutaway={difficulty === 'low' && cut}
+            upperOnly={difficulty === 'medium'}
             quality={quality}
           />
         </div>
         <div className="px-4 pb-4 space-y-2">
-          <div className="flex justify-between items-center text-xs text-crema-300">
-            <span>{L('上壶液重', 'Upper Yield')}</span>
-            <span className="font-mono">
-              <strong className="text-lg text-amber-300">{s.yieldG.toFixed(1)}</strong> / {goal} g
-            </span>
-          </div>
-          <div className="h-1.5 bg-espresso-700 rounded-full overflow-hidden">
-            <div
-              style={{ width: `${Math.min(100, fraction * 100)}%` }}
-              className={`h-full ${late ? 'bg-red-400' : 'bg-amber-400'}`}
-            />
-          </div>
-          <p className={`text-xs ${late ? 'text-red-300' : 'text-crema-200'}`}>{tip}</p>
+          {(difficulty !== 'high' || done) && (<>
+            <div className="flex justify-between items-center text-xs text-crema-300">
+              <span>{L('上壶液重', 'Upper Yield')}</span>
+              <span className="font-mono">
+                <strong className="text-lg text-amber-300">{s.yieldG.toFixed(1)}</strong> / {goal} g
+              </span>
+            </div>
+            <div className="h-1.5 bg-espresso-700 rounded-full overflow-hidden">
+              <div
+                style={{ width: `${Math.min(100, fraction * 100)}%` }}
+                className={`h-full ${late ? 'bg-red-400' : 'bg-amber-400'}`}
+              />
+            </div>
+          </>)}
+          {(done || difficulty === 'low') && <p className={`text-xs ${late ? 'text-red-300' : 'text-crema-200'}`}>{tip}</p>}
+          {!done && difficulty === 'high' && (
+            <p className="text-xs text-crema-200">{L('盲冲模式 · 观察壶嘴蒸汽变化与计时，及时离火收杯', 'Blind Pro · Watch spout steam and time to decide when to stop')}</p>
+          )}
         </div>
       </section>
       <div className="space-y-3 min-w-0">
         <div className="grid grid-cols-4 gap-1.5 text-center">
           {[
-            [L('下壶温度', 'Boiler'), s.temp.toFixed(1) + '°C'],
-            [L('出液速度', 'Flow'), s.flow.toFixed(1) + 'g/s'],
-            [L('浓度 TDS', 'TDS'), s.tds.toFixed(2) + '%'],
-            [L('萃取率 EY', 'EY %'), s.ey.toFixed(1) + '%'],
+            [L('下壶温度', 'Boiler'), full ? s.temp.toFixed(1) + '°C' : '--'],
+            [L('出液速度', 'Flow'), full || difficulty === 'medium' ? s.flow.toFixed(1) + 'g/s' : '--'],
+            [L('浓度 TDS', 'TDS'), full ? s.tds.toFixed(2) + '%' : '--'],
+            [L('萃取率 EY', 'EY %'), full ? s.ey.toFixed(1) + '%' : '--'],
           ].map(([label, value]) => (
             <div key={label} className="bg-espresso-900 border border-crema-500/15 rounded-xl py-2">
               <p className="text-[10px] text-crema-400">{label}</p>
@@ -137,7 +151,7 @@ export function MokaView({
         {done ? (
           <section className={`${panel} space-y-3 text-sm`}>
             <div className="flex items-center justify-between gap-2">
-              <h3>{beanDisp.name}</h3>
+              <h3>{beanDisp.name} {difficulty !== 'low' && <span className={badge.className}>{badge.label}</span>}</h3>
               <strong className="text-amber-300 text-lg whitespace-nowrap">
                 {s.grade} · {s.score} {L('分', 'pt')}
               </strong>
@@ -169,7 +183,7 @@ export function MokaView({
             <div className="flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
                 <Flame size={16} />
-                {L('炉火', 'Heat')} {s.heat}%
+                {difficulty === 'high' ? L('炉火调节', 'Stove Heat') : `${L('炉火', 'Heat')} ${s.heat}%`}
               </span>
               <span className="text-crema-400">{L('4× 模拟时间', '4× Sim Speed')}</span>
               <button className="flex gap-1 items-center text-amber-200" onClick={guide}>
@@ -195,7 +209,7 @@ export function MokaView({
                   aria-pressed={s.heat === h}
                   className={`${button} px-1 ${s.heat === h ? 'bg-amber-500/20 text-amber-200 border-amber-400/60' : 'text-crema-300'}`}
                 >
-                  {[L('关火', 'Off'), L('小火', 'Low'), L('中火', 'Med'), L('大火', 'High')][i]} {h}%
+                  {[L('关火', 'Off'), L('小火', 'Low'), L('中火', 'Med'), L('大火', 'High')][i]}{difficulty !== 'high' && ` ${h}%`}
                 </button>
               ))}
             </div>

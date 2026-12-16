@@ -8,7 +8,7 @@ import {
   getEspressoPresetById,
   type EspressoConfig,
 } from './core/espresso-engine/espressoEngine';
-import type { BrewConfig, QualityLevel, SavedBrewRecord } from './core/types';
+import type { BrewConfig, DifficultyLevel, QualityLevel, SavedBrewRecord } from './core/types';
 import { getBeanById } from './data/beans/beans';
 import { getRecipeById } from './data/recipes/recipes';
 import { useSimulationWorker } from './hooks/useSimulationWorker';
@@ -21,6 +21,7 @@ import {
   saveEspressoShot,
   type SavedEspressoRecord,
 } from './storage/espressoDb';
+import { DifficultyBar } from './components/common/DifficultyBar';
 import { Header, type AppMode } from './components/common/Header';
 import { PourCanvas } from './components/brewing/PourCanvas';
 import { BrewControls } from './components/brewing/BrewControls';
@@ -31,6 +32,7 @@ import { EspressoResultModal } from './components/espresso/EspressoResultModal';
 import { ResultModal } from './components/common/ResultModal';
 import { BeginnerGuideModal } from './components/common/BeginnerGuideModal';
 
+const DIFFICULTY_KEY = 'pourlab_difficulty_v1';
 const GUIDE_SEEN_KEY = 'pourlab_seen_guide_v1';
 
 const DEFAULT_CONFIG: BrewConfig = {
@@ -57,6 +59,23 @@ export const App: React.FC = () => {
   const [mode, setMode] = useState<AppMode>('brewing');
   const [labTab, setLabTab] = useState<LabEquipmentTab>('v60');
   const [quality, setQualityState] = useState<QualityLevel>('high');
+
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>(() => {
+    try {
+      const saved = localStorage.getItem(DIFFICULTY_KEY);
+      return saved === 'medium' || saved === 'high' ? saved : 'low';
+    } catch {
+      return 'low';
+    }
+  });
+  const handleDifficultyChange = (level: DifficultyLevel) => {
+    setDifficulty(level);
+    try {
+      localStorage.setItem(DIFFICULTY_KEY, level);
+    } catch {
+      // The selection still works when browser storage is unavailable.
+    }
+  };
 
   const moka = useMoka(locale);
 
@@ -345,10 +364,12 @@ export const App: React.FC = () => {
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5">
+        {mode !== 'lab' && <DifficultyBar difficulty={difficulty} onChange={handleDifficultyChange} />}
         {mode === 'brewing' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div className="lg:col-span-7 xl:col-span-8 min-w-0">
               <PourCanvas
+                difficulty={difficulty}
                 snapshot={snapshot}
                 recipe={recipe}
                 quality={quality}
@@ -362,6 +383,7 @@ export const App: React.FC = () => {
 
             <div className="lg:col-span-5 xl:col-span-4 min-w-0 space-y-3">
               <BrewControls
+                difficulty={difficulty}
                 config={config}
                 snapshot={snapshot}
                 flowRateGs={flowRateGs}
@@ -373,11 +395,12 @@ export const App: React.FC = () => {
                 onSwirl={swirl}
                 onFinishNow={finishNow}
               />
-              <PhaseGuide recipe={recipe} snapshot={snapshot} />
+              <PhaseGuide difficulty={difficulty} recipe={recipe} snapshot={snapshot} />
             </div>
           </div>
         ) : mode === 'moka' ? (
           <MokaView
+            difficulty={difficulty}
             moka={moka}
             quality={quality}
             openLab={() => handleModeChange('lab')}
@@ -385,6 +408,7 @@ export const App: React.FC = () => {
           />
         ) : mode === 'espresso' && espressoSnapshot ? (
           <EspressoView
+            difficulty={difficulty}
             quality={quality}
             config={espressoConfig}
             snapshot={espressoSnapshot}
@@ -428,6 +452,7 @@ export const App: React.FC = () => {
 
       {showResultModal && (
         <ResultModal
+          difficulty={difficulty}
           snapshot={snapshot}
           beanName={bean.name}
           saved={savedCurrentRun}
@@ -444,6 +469,7 @@ export const App: React.FC = () => {
 
       {showEspressoResult && espressoSnapshot && (
         <EspressoResultModal
+          difficulty={difficulty}
           snapshot={espressoSnapshot}
           beanName={espressoBean.name}
           saved={savedCurrentEspresso}
